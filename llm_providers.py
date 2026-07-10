@@ -4,7 +4,7 @@ Couche d'abstraction LLM pour le Maitre du Jeu.
 Chaque provider expose trois methodes :
 
 - get_action_classification(messages)                                -> classification d'un tour de combat
-- get_action_narrative(messages, classification, resolution, enemy)  -> narration coherente avec le resultat mecanique
+- get_action_narrative(messages, classification, resolution, enemy, player)  -> narration coherente avec le resultat mecanique
 - get_narrative_response(messages, resolution)                       -> resolution d'une scene narrative hors combat
 
 La separation classification/narration garantit que la narration est toujours coherente avec
@@ -179,13 +179,24 @@ REGLES STRICTES (a respecter sans exception) :
    - Degats subis = 0 : le joueur n'a PAS ete touche.
    - Combat en cours : les deux camps sont encore debout, le combat continue.
 
-3. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+3. Calibre l'intensite dramatique de ta narration sur la severite reelle du coup :
+   - Une egratignure ou un coup modere merite une description sobre et concise.
+   - Un coup severe ou devastateur merite une description plus ample et visceral.
+   - Un coup quasi fatal doit se ressentir comme un moment decisif du combat.
 
-4. Ne cite pas les libelles techniques du [RESULTAT MECANIQUE] (REUSSITE, PARTIEL, ECHEC,
-   ATTACK, FORT, etc.) dans la narration — traduis-les en prose immersive.
+4. Le ton de ta narration doit refleter l'etat de sante des deux combattants :
+   - Un ennemi en pleine forme s'impose et menace ; un ennemi agonisant se bat avec
+     desespoir, rage ou epuisement selon sa nature.
+   - Un joueur en bonne forme agit avec assurance ; un joueur en etat critique agit sous
+     la pression de l'urgence — chaque geste compte, chaque erreur peut etre fatale.
 
-5. "narrative" doit etre un texte en francais, 2 a 4 phrases, calibre sur l'intensite
-   de l'action et l'importance de l'issue (une mort merite plus d'emphase qu'un coup rate).
+5. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+
+6. Ne cite pas les libelles techniques du [RESULTAT MECANIQUE] (REUSSITE, PARTIEL, ECHEC,
+   ATTACK, FORT, "egratignure", "etat critique", etc.) dans la narration — traduis-les
+   en prose immersive.
+
+7. "narrative" doit etre un texte en francais, 2 a 4 phrases.
 """
 
 COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE = """Tu es le Maitre du Jeu (Game Master) d'un jeu de role textuel de combat.
@@ -203,19 +214,73 @@ REGLES STRICTES (a respecter sans exception) :
    - Degats infliges = 0 : l'ennemi n'a pas ete touche.
    - Degats subis = 0 : le joueur n'a pas ete touche.
 
-3. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+3. Calibre l'intensite dramatique sur la severite du coup : une egratignure merite une
+   description sobre, un coup devastateur merite une description ample et visceral.
 
-4. Ne cite pas les libelles techniques dans la narration.
+4. Le ton doit refleter l'etat de sante des deux combattants : un ennemi agonisant se bat
+   avec desespoir ; un joueur en etat critique agit sous pression de l'urgence.
+
+5. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+
+6. Ne cite pas les libelles techniques dans la narration.
 
 FORMAT DE SORTIE ATTENDU :
 {"narrative": "..."}
 """
 
 
-def build_resolution_context(classification: dict, resolution: dict, enemy: dict) -> str:
+def _blow_severity(dmg: int, enemy_max_hp: int) -> str:
+    """Qualifie la severite d'un coup en pourcentage des PV max de l'ennemi.
+    Permet au LLM de calibrer l'intensite narrative a la hauteur de l'impact reel."""
+    if enemy_max_hp == 0:
+        return "coup"
+    pct = dmg / enemy_max_hp
+    if pct < 0.08:
+        return "coup superficiel (egratignure a peine visible)"
+    if pct < 0.20:
+        return "coup modere (blessure reelle mais non decisive)"
+    if pct < 0.45:
+        return "coup severe (blessure importante)"
+    if pct < 0.75:
+        return "coup devastateur (blessure majeure et destabilisante)"
+    return "coup quasi fatal (blessure potentiellement mortelle a elle seule)"
+
+
+def _enemy_hp_label(hp: int, max_hp: int, name: str) -> str:
+    """Decrit l'etat de sante de l'ennemi apres le coup (PV restants en % de son max).
+    Permet a la narration de refleter le rapport de force reel."""
+    if max_hp == 0:
+        return ""
+    pct = hp / max_hp
+    if pct > 0.75:
+        return f"{name} est encore en pleine forme, dominant et menacant."
+    if pct > 0.40:
+        return f"{name} est clairement blesse, son assurance entamee."
+    if pct > 0.15:
+        return f"{name} est serieusement affaibli, ses mouvements moins assures."
+    return f"{name} est agonisant, a bout de forces, chaque geste lui coute."
+
+
+def _player_hp_label(hp: int, max_hp: int) -> str:
+    """Decrit l'etat de sante du joueur apres le tour.
+    Permet a la narration de refleter la tension et l'urgence ressenties."""
+    if max_hp == 0:
+        return ""
+    pct = hp / max_hp
+    if pct > 0.75:
+        return "Le joueur est en bonne forme, l'energie encore solide."
+    if pct > 0.40:
+        return "Le joueur est blesse, mais tient encore bon."
+    if pct > 0.15:
+        return "Le joueur est serieusement affaibli, chaque blessure se fait sentir."
+    return "Le joueur est en etat critique, a la limite de l'effondrement."
+
+
+def build_resolution_context(classification: dict, resolution: dict, enemy: dict, player: dict) -> str:
     """Construit le texte decrivant le resultat mecanique d'un tour de combat, a injecter
     dans le message utilisateur pour que le LLM genere une narration coherente avec ce
-    qui s'est reellement passe (degats calcules par le code, mort de l'ennemi, etc.)."""
+    qui s'est reellement passe. Inclut la severite du coup et l'etat de sante des deux
+    combattants pour que l'intensite et le ton de la narration soient calibres en consequence."""
     lines = [
         "",
         "[RESULTAT MECANIQUE — base ta narration sur ces faits, sans les citer textuellement]",
@@ -227,14 +292,20 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
         if enemy["hp"] <= 0:
             lines.append(f"Degats infliges : {enemy['name']} est mort (PV reduits a 0).")
         else:
-            lines.append(f"Degats infliges a {enemy['name']} : il est blesse mais encore debout.")
+            lines.append(f"Degats infliges a {enemy['name']} : {_blow_severity(resolution['enemy_dmg'], enemy['max_hp'])}.")
+            lines.append(_enemy_hp_label(enemy["hp"], enemy["max_hp"], enemy["name"]))
     else:
         lines.append(f"Degats infliges a {enemy['name']} : aucun.")
+        if enemy["hp"] > 0:
+            lines.append(_enemy_hp_label(enemy["hp"], enemy["max_hp"], enemy["name"]))
 
     if resolution["player_dmg"] > 0:
         lines.append("Degats subis par le joueur : il a ete touche.")
     else:
         lines.append("Degats subis par le joueur : aucun.")
+
+    if player["hp"] > 0:
+        lines.append(_player_hp_label(player["hp"], player["max_hp"]))
 
     if resolution.get("resource_note"):
         lines.append(f"Note : {resolution['resource_note']}")
@@ -252,11 +323,11 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
     return "\n".join(lines)
 
 
-def _inject_resolution_context(messages: list, classification: dict, resolution: dict, enemy: dict) -> list:
+def _inject_resolution_context(messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> list:
     """Renvoie une copie de messages avec le contexte mecanique ajoute au dernier message
     utilisateur, sans modifier la liste originale (qui sera utilisee pour l'historique de
     conversation sans le contexte mecanique)."""
-    context = build_resolution_context(classification, resolution, enemy)
+    context = build_resolution_context(classification, resolution, enemy, player)
     last = messages[-1]
     return messages[:-1] + [{"role": last["role"], "content": last["content"] + context}]
 
@@ -402,9 +473,10 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         """Genere la narration d'un tour de combat apres resolution mecanique.
         messages : historique incluant le dernier tour utilisateur.
+        player : etat du joueur apres resolution (PV post-degats).
         Retourne : {narrative}."""
         raise NotImplementedError
 
@@ -447,9 +519,9 @@ class AnthropicProvider(LLMProvider):
             CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._call_tool(
-            _inject_resolution_context(messages, classification, resolution, enemy),
+            _inject_resolution_context(messages, classification, resolution, enemy, player),
             COMBAT_NARRATIVE_SYSTEM_PROMPT,
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
@@ -491,9 +563,9 @@ class OpenAIProvider(LLMProvider):
             CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._call_tool(
-            _inject_resolution_context(messages, classification, resolution, enemy),
+            _inject_resolution_context(messages, classification, resolution, enemy, player),
             COMBAT_NARRATIVE_SYSTEM_PROMPT,
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
@@ -558,9 +630,9 @@ class OllamaProvider(OpenAIProvider):
     def get_action_classification(self, messages: list) -> dict:
         return self._call_json_mode(messages, CLASSIFICATION_SYSTEM_PROMPT_JSON_MODE)
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._call_json_mode(
-            _inject_resolution_context(messages, classification, resolution, enemy),
+            _inject_resolution_context(messages, classification, resolution, enemy, player),
             COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE,
         )
 
@@ -620,9 +692,9 @@ class GeminiProvider(LLMProvider):
             CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._call_tool(
-            _inject_resolution_context(messages, classification, resolution, enemy),
+            _inject_resolution_context(messages, classification, resolution, enemy, player),
             COMBAT_NARRATIVE_SYSTEM_PROMPT,
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
@@ -673,8 +745,8 @@ class FallbackProvider(LLMProvider):
     def get_action_classification(self, messages: list) -> dict:
         return self._try_in_order(lambda p: p.get_action_classification(messages))
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict) -> dict:
-        return self._try_in_order(lambda p: p.get_action_narrative(messages, classification, resolution, enemy))
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+        return self._try_in_order(lambda p: p.get_action_narrative(messages, classification, resolution, enemy, player))
 
     def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
         return self._try_in_order(lambda p: p.get_narrative_response(messages, resolution=resolution))

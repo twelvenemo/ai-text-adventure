@@ -171,7 +171,7 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
         )
 
         try:
-            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy)
+            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
             narrative = narrative_result["narrative"]
         except Exception as exc:
             print(f"[ERREUR narration] {exc}")

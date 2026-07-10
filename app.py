@@ -226,7 +226,7 @@ def play_post():
                     classification["action_category"], classification["intensity"],
                     classification["resource_type"], classification["roll_outcome"],
                 )
-                narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy)
+                narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
             except Exception as exc:
                 session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
                 return render_scene_fragment()
