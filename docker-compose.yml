@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+
+# Volumes nommes locaux (geres par Docker, hors de l'arborescence du projet) —
+# obligatoire pour la persistance des modeles Ollama entre redemarrages : jamais de
+# chemin relatif (./ollama, ./data/...) pour ce type de donnees.
+volumes:
+  ollama-data:

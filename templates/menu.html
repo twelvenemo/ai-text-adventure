@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}AI Text Adventure — Choisir un scénario{% endblock %}
+{% block content %}
+<h1>AI Text Adventure</h1>
+<p style="text-align:center; color: var(--muted);">Choisis un scénario pour commencer l'aventure.</p>
+
+<div class="menu-list">
+    {% for entry in entries %}
+    <div class="panel menu-entry">
+        <img src="{{ entry.image }}" alt="{{ entry.title }}">
+        <h2>{{ entry.title }}</h2>
+        <p class="narrative-text">{{ entry.text }}</p>
+        <form class="action-form" method="post" action="{{ url_for('start', scenario_key=entry.key) }}">
+            <button type="submit">Jouer</button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

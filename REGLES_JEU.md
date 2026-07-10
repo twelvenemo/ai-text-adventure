@@ -1,0 +1,457 @@
+# Journal de conception — AI Text Adventure
+
+Ce fichier a deux objectifs :
+1. **Section 1** : l'état consolidé des règles actuelles du jeu — la base de travail pour rédiger le cahier de règles final.
+2. **Section 2** : le journal chronologique de chaque ajout/modification, pour comprendre pourquoi une règle existe et comment elle a évolué.
+
+À mettre à jour à chaque changement de mécanique, pas seulement de code.
+
+---
+
+## 1. Règles actuelles du jeu (état consolidé)
+
+### 1.1 Concept général
+
+Jeu de rôle/aventure textuel avec surcouche graphique déterministe prévue (pixel art, non implémentée à ce stade). Le joueur progresse à travers un **scénario** : une suite ordonnée de **scènes** réutilisables (combat, narrative, repos). Un LLM joue le rôle du Maître du Jeu : il **classe** l'action et **évalue qualitativement** son efficacité et son coût, mais ne calcule jamais lui-même de points (PV, endurance, magie) — c'est le code qui applique des formules déterministes.
+
+Choix de conception explicite : pas de simulation complète façon Donjons & Dragons (fiches de personnage, classes, inventaire, niveaux) — le projet reste un enchaînement de scènes légères et réutilisables, pour pouvoir grossir progressivement (ajouter des scénarios/scènes/ennemis) sans exploser le scope à chaque étape.
+
+### 1.1bis Scènes et scénarios — graphe façon "livre dont vous êtes le héros"
+
+Un **scénario** (`scenario.py`, dict `SCENARIOS`) est un **graphe de scènes identifiées par id** (comme les paragraphes numérotés d'un livre-jeu), pas une simple liste séquentielle. Chaque scène déclare explicitement, via `transitions`, vers quelle scène suivante elle mène **selon son issue** — une réussite et un échec peuvent mener à des endroits différents.
+
+```python
+SCENARIOS = {
+    "<scenario_key>": {
+        "start": "<id de la scene de depart>",
+        "scenes": {
+            "<id>": {
+                "type": "combat" | "narrative" | "rest",
+                ...             # champs specifiques au type
+                "image": None,  # reserve pour une future illustration par scene
+                "transitions": {"<issue>": "<id de la scene suivante ou fin>"},
+            },
+            ...
+        },
+    },
+}
+```
+
+Quatre types de scène, chacun une brique réutilisable et combinable sans écrire de nouveau code :
+
+| Type | Rôle | Appel LLM | Issues possibles |
+|---|---|---|---|
+| `narration` | Pur moment narratif (ouverture, transition, épilogue) — donne un vrai début et une vraie fin à chaque scénario | Non — affiche le texte, attend une touche | `continue` |
+| `combat` | Affrontement contre un ennemi du bestiaire (`enemy_key` optionnelle, sinon tirage aléatoire ; `intro_override` optionnel pour rejouer le même ennemi avec un texte d'intro différent, ex : une embuscade) | Oui — `get_game_response` (boucle multi-tours) | `victory`, `flee` (`defeat` implicite, voir plus bas) |
+| `narrative` | Obstacle/énigme/dialogue hors combat, tentative **unique** | Oui — `get_narrative_response` | `REUSSITE`, `PARTIEL`, `ECHEC` (`defeat` implicite si la pénalité vide les PV) |
+| `rest` | Restauration d'endurance/magie | Non — déterministe | `continue` |
+
+`narration` existe spécifiquement pour poser le contexte (scène `intro`) et clore l'histoire (scène `epilogue`) **sans payer le coût d'un appel LLM** là où il n'apporte rien (pas de décision du joueur à juger) — cohérent avec l'objectif de rythme rapide déjà établi (§1.8).
+
+**Chaque scénario a un début, un déroulé et une fin** : une scène `narration` d'ouverture (pose le contexte/l'enjeu), une suite d'obstacles et de combats avec au moins un embranchement qui diverge réellement selon l'issue, et une scène `narration` d'épilogue avant `END_VICTORY`.
+
+**Fins de scénario** — trois valeurs spéciales (jamais des ids de scène), exportées par `scenario.py` : `END_VICTORY`, `END_DEFEAT`, `END_FLEE`. Une scène n'a pas besoin de déclarer explicitement une transition pour l'issue `"defeat"` : si elle est absente, le moteur (`main.py::run_scenario`) applique `END_DEFEAT` par défaut (les PV à 0 mènent toujours à une fin de partie, quelle que soit la scène). `"quit"` interrompt immédiatement la partie, sans passer par les transitions.
+
+Un scénario est tiré au hasard parmi `SCENARIOS` à chaque lancement (`main.py`), puis traversé à partir de sa scène `start` jusqu'à atteindre une fin.
+
+**Champ `image` (réservé).** Chaque scène porte déjà un champ `image` (toujours `None` pour l'instant) — l'adressage par id (plutôt que par position dans une liste) est ce qui permettra, plus tard, d'associer une illustration à une scène précise sans nouvelle migration de structure.
+
+**Scènes narratives — consequences.** Chaque scène narrative définit `reward` (ressource + montant, gagné en cas de `REUSSITE`) et `penalty` (dégâts PV, subis en cas d'`ECHEC`). Sur `PARTIEL`, les deux s'appliquent à moitié — cohérent avec la philosophie "les deux camps sont touchés" déjà en place pour le combat (§1.6).
+
+**Scènes narratives — deux modes de résolution (`resolution`, optionnel sur la scène) :**
+
+| Mode | Comportement du LLM | Quand l'utiliser |
+|---|---|---|
+| `chance` (défaut) | Simule un jet de dé virtuel : même une action pertinente et bien exécutée peut échouer à cause du hasard | Danger physique, situation instable (ex : éboulement) |
+| `jugement` | Aucun hasard simulé : `roll_outcome` est un jugement déterministe — la technique décrite est-elle valide pour résoudre CET obstacle précis ? | Énigme, mécanisme, serrure, porte scellée — le succès ne doit dépendre que de la pertinence de la méthode employée, pas de la chance |
+
+Les deux modes partagent le même schéma JSON (`resolve_narrative_action` / `NARRATIVE_SCHEMA`) et le même code de récompense/pénalité — seul le prompt système envoyé au LLM change (`NARRATIVE_SYSTEM_PROMPT_CHANCE` vs `NARRATIVE_SYSTEM_PROMPT_JUGEMENT`).
+
+### 1.2 Jauges (joueur et ennemis)
+
+Le joueur et chaque ennemi possèdent trois jauges :
+
+| Jauge | Rôle |
+|---|---|
+| **PV** (points de vie) | Détermine la victoire/défaite. À 0, le combat se termine. |
+| **Endurance** | Consommée par les actions physiques. Se restaure par potion. |
+| **Magie** | Consommée par les actions magiques. Se restaure par potion. |
+
+Le joueur démarre à 100/100/100. Les valeurs par ennemi sont définies dans le bestiaire (§1.9).
+
+### 1.3 Catégories d'action
+
+Le LLM classe chaque action du joueur dans une catégorie stricte :
+
+| Catégorie | Description |
+|---|---|
+| `ATTACK` | Action offensive directe |
+| `DEFEND` | Action défensive |
+| `FLEE` | Tentative de fuite |
+| `USE_ITEM` | Utilisation d'un objet (offensif/défensif, hors potion) |
+| `USE_POTION` | Utilisation d'une potion pour restaurer endurance ou magie — **action à part entière, peut rater** |
+| `TALK` | Tentative de dialogue/négociation |
+| `INVALID_ACTION` | Action hors-contexte, absurde ou impossible dans la scène (ex: "j'achète du jambon" en plein combat) |
+
+### 1.4 Intensité (`intensity`)
+
+Évaluation qualitative par le LLM de l'efficacité **et de l'ampleur de l'engagement** de l'action décrite — sert à la fois à moduler les dégâts **et** le coût en ressource. Plus l'action est puissante, plus elle coûte cher (règle de conception explicite : un coup dévastateur doit se payer).
+
+| Valeur | Signification | Multiplicateur dégâts | Coût en ressource |
+|---|---|---|---|
+| `FAIBLE` | Action générique, basique | ×(0.10–0.18 des PV max ennemi) | 8 |
+| `MOYEN` | Action correcte et plausible | ×(0.25–0.40) | 18 |
+| `FORT` | Action créative, exploite intelligemment la scène ou un objet/arme | ×(0.40–0.65) | 35 |
+
+Si la jauge n'a pas assez de réserve pour l'intensité demandée, l'action est **automatiquement dégradée** à l'intensité la plus haute que le joueur peut encore se permettre. Si même l'intensité `FAIBLE` est hors de portée, l'action échoue purement et simplement (épuisement, `roll_outcome` forcé à `ECHEC`, aucun coût prélevé puisqu'il n'y a plus rien à prélever).
+
+### 1.5 Type de ressource (`resource_type`)
+
+Le LLM indique quelle jauge l'action sollicite, déduite de sa description :
+
+| Valeur | Signification |
+|---|---|
+| `ENDURANCE` | Action physique (arme, effort corporel) |
+| `MAGIE` | Action magique (sort, incantation) |
+| `AUCUN` | Aucun coût (dialogue, geste anodin) |
+
+Pour `USE_POTION` spécifiquement, ce champ indique quelle jauge **la potion restaure** (jamais `AUCUN` dans ce cas).
+
+### 1.6 Résultat du jet (`roll_outcome`)
+
+Le LLM simule un jet de dé virtuel à trois issues :
+
+| Valeur | Signification |
+|---|---|
+| `REUSSITE` | Succès total : le joueur inflige ses dégâts sans subir de contrecoup |
+| `PARTIEL` | Succès mitigé : les deux camps sont touchés (dégâts infligés réduits) |
+| `ECHEC` | L'action échoue : l'adversaire prend l'initiative, le joueur n'inflige aucun dégât |
+
+### 1.7 Forces et faiblesses cachées des ennemis
+
+Chaque ennemi du bestiaire a une **force** et une **faiblesse**, exprimées sur l'axe `ENDURANCE`/`MAGIE`. **Jamais transmises au LLM ni affichées au joueur** — elles ne se découvrent qu'en observant les écarts de dégâts au fil des combats (design intentionnel : partie de la magie du hasard/découverte du jeu).
+
+- Toucher la **faiblesse** d'un ennemi : dégâts ×1.7
+- Toucher la **force** d'un ennemi : dégâts ×0.5
+
+### 1.8 Formule de dégâts et contre-attaque (calculées en Python, jamais par le LLM)
+
+**Dégâts infliges à l'ennemi** (uniquement `ATTACK` / `USE_ITEM`) : pourcentage aléatoire des PV max de l'ennemi selon l'intensité **effective** (après dégradation éventuelle), multiplié par le facteur force/faiblesse, multiplié par le facteur du jet (`REUSSITE` ×1.0, `PARTIEL` ×0.6, `ECHEC` ×0).
+
+**Contre-attaque de l'ennemi** : l'ennemi puise dans son endurance puis sa magie à chaque riposte (coût fixe de 12) ; plus il est fatigué (jauge basse), plus sa riposte faiblit — avec un plancher pour qu'il garde toujours un minimum de mordant. Cela crée un rythme naturel : un combat qui s'éternise use l'ennemi et devient plus facile, ce qui limite la lassitude d'un combat trop long.
+
+Résolution par catégorie (après application du coût en ressource) :
+
+| Catégorie | REUSSITE | PARTIEL | ECHEC |
+|---|---|---|---|
+| `ATTACK` / `USE_ITEM` | Dégâts pleins à l'ennemi, 0 subi | Dégâts réduits à l'ennemi + contre-attaque subie | 0 dégât infligé, contre-attaque pleine subie |
+| `USE_POTION` | Restaure 45 points de la jauge visée | Restaure 20 points | Potion gaspillée, 0 restauré |
+| `DEFEND` | Mitigation activée pour le tour suivant, 0 subi | Dégât subi réduit (moitié) | Dégât subi plein |
+| `FLEE` | Fuite réussie, 0 subi | Fuite réussie mais dégât subi réduit | Fuite échouée, dégât subi plein |
+| `TALK` | 0 subi | Dégât subi réduit (moitié) | Dégât subi plein |
+| `INVALID_ACTION` | Aucun dégât infligé ni coût, **mais contre-attaque pleine subie** dans tous les cas | | |
+
+La mitigation `DEFEND` (×0.5) s'applique en plus, sur les dégâts subis au tour suivant. Les PV ne descendent jamais sous 0.
+
+**Calibrage visé** (troll, 150 PV) : un coup `FORT` sur la faiblesse de l'ennemi avec `REUSSITE` peut le tuer en un coup (haut de la fourchette) ; un enchaînement d'actions `MOYEN` réussies le tue en ~3 coups ; une série de `ECHEC` malchanceux (sans gestion des ressources) peut mettre le joueur en danger de mort. Vérifié par simulation.
+
+### 1.9 Bestiaire
+
+| Ennemi | PV max | Endurance max | Magie max | Faiblesse (cachée) | Force (cachée) |
+|---|---|---|---|---|---|
+| Troll des cavernes | 150 | 80 | 20 | MAGIE | ENDURANCE |
+| Gobelin éclaireur | 60 | 50 | 10 | ENDURANCE | MAGIE |
+| Golem de pierre | 170 | 40 | 60 | MAGIE | ENDURANCE |
+| Bandit des trois chemins | 90 | 60 | 30 | MAGIE | ENDURANCE |
+
+Un ennemi peut être fixé par une scène de combat (`enemy_key`) ou tiré au hasard si absent (`bestiaire.make_enemy`). Seuls PV et nom sont visibles par le joueur ; endurance/magie/force/faiblesse restent internes. Un même ennemi peut réapparaître dans plusieurs scénarios ou plusieurs scènes d'un même scénario avec un `intro_override` différent (ex : Golem de pierre en combat normal vs embuscade, Gobelin éclaireur dans deux histoires distinctes) — pas besoin de dupliquer sa fiche.
+
+### 1.9bis Scénarios disponibles
+
+Chaque scénario a un début (`narration`), un déroulé avec au moins un embranchement qui diverge réellement selon l'issue, et une fin (`narration` d'épilogue, puis `END_VICTORY`).
+
+| Scénario | Chemin | Embranchement | Ennemi final |
+|---|---|---|---|
+| `les_cavernes_oubliees` | intro → éboulement → Gobelin → repos → corridor piégé → coffre scellé → **Troll** → épilogue | `eboulement` : REUSSITE/PARTIEL → `gobelin` direct (le gobelin surgit du passage tout juste dégagé, `intro_override` ancré au même lieu que l'éboulement) ; ECHEC → `chemin_parallele` (narration) → `gobelin_embuscade` (même ennemi, arrivée surprise par un passage détourné). `corridor_piege` : pénalité relevée à 80 PV (déclenchement du piège potentiellement mortel, notamment cumulé aux dégâts déjà subis) — toutes issues mènent tout de même à `coffre`, la mort étant gérée par le fallback `END_DEFEAT` sur PV ≤ 0 (§1.1bis), pas par une transition dédiée. `coffre` : texte narratif enrichi laissant entrevoir une arme aux symboles arcaniques dans le coffre (indice narratif, aucune mécanique nouvelle — s'appuie sur la faiblesse MAGIE déjà cachée du troll) ; REUSSITE/PARTIEL → combat normal ; ECHEC → `troll_embuscade` (le troll est réveillé en sursaut, combat plus dur d'entrée) | Troll des cavernes |
+| `lantre_du_golem` | intro → couloir effondré → porte scellée → **Golem** → épilogue | `porte` : REUSSITE/PARTIEL → combat normal ; ECHEC → `golem_embuscade` (le mécanisme forcé réveille le golem, PV déjà entamés) | Golem de pierre |
+| `lembuscade_du_pont` | intro → pont fragile → **Bandit** → épilogue | Scénario court ("petite histoire"), sans embranchement — sert de démonstration qu'un scénario complet peut tenir en 4 scènes | Bandit des trois chemins |
+| `la_ruse_du_gobelin` | intro → piste forestière → **Gobelin voleur** → épilogue | `piste_forestiere` : REUSSITE/PARTIEL → `confrontation` (face à face) ; ECHEC → `confrontation_surprise` (le gobelin attaque le premier) | Gobelin éclaireur |
+
+Ajouter un scénario ou un embranchement = ajouter/relier des entrées dans `SCENARIOS` (`scenario.py`) — aucun changement de code n'est nécessaire.
+
+### 1.10 Déclencheurs de fin de scène (`next_scene_trigger`, calculé en Python)
+
+| Valeur | Condition |
+|---|---|
+| `defeat` | PV joueur ≤ 0 |
+| `victory` | PV ennemi ≤ 0 |
+| `flee` | Catégorie `FLEE` avec résultat `REUSSITE` ou `PARTIEL` |
+| `none` | Le combat continue |
+
+### 1.11 Contrats JSON stricts (LLM → code)
+
+Le LLM ne peut **jamais** répondre en texte libre. Deux contrats distincts selon le type de scène :
+
+**Combat** (`update_game_state`, utilisé par les scènes `combat`) :
+
+```json
+{
+  "narrative": "texte immersif en francais, 2-4 phrases, sans chiffres de PV/endurance/magie",
+  "action_category": "ATTACK | DEFEND | FLEE | USE_ITEM | USE_POTION | TALK | INVALID_ACTION",
+  "roll_outcome": "REUSSITE | PARTIEL | ECHEC",
+  "intensity": "FAIBLE | MOYEN | FORT",
+  "resource_type": "ENDURANCE | MAGIE | AUCUN"
+}
+```
+
+**Narratif** (`resolve_narrative_action`, utilisé par les scènes `narrative`) — volontairement plus léger, pas de notion de dégâts/ressource puisqu'il n'y a pas de combat :
+
+```json
+{
+  "narrative": "texte immersif en francais, 2-4 phrases",
+  "roll_outcome": "REUSSITE | PARTIEL | ECHEC"
+}
+```
+
+Le code reçoit ce JSON, applique `combat.resolve_action()` (combat) ou la logique de récompense/pénalité de la scène (narratif), et c'est lui seul qui détient/modifie l'état réel des jauges — jamais le LLM. Les forces/faiblesses de l'ennemi ne sont jamais envoyées au LLM (ni dans le prompt système, ni dans l'état de tour).
+
+### 1.12 Architecture technique
+
+- `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans une méthode privée `_call_tool()`, réutilisée par `get_game_response()` (combat) et `get_narrative_response()` (narratif) — brique commune aux deux contrats JSON.
+- `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées) et fabrique `make_enemy()`.
+- `combat.py` : moteur de résolution déterministe (`resolve_action()`) — dégâts, coût en ressource, dégradation d'intensité, contre-attaque, potions, déclencheurs de fin.
+- `scenario.py` : scénarios (`SCENARIOS`), graphes de scènes `combat` / `narrative` / `rest` adressées par id, chacune avec ses `transitions` par issue ; expose aussi `END_VICTORY`/`END_DEFEAT`/`END_FLEE`. Ajouter un scénario ou un embranchement ne nécessite aucun changement de code.
+- `main.py` : moteur de scénario **console** (`run_scenario`) qui traverse le graphe à partir de `scenario["start"]`, dispatche chaque scène vers `run_combat_scene`, `run_narrative_scene`, `run_rest_scene` ou `run_narration_scene`, résout la transition correspondant à l'issue renvoyée, et s'arrête sur une fin (`END_*`) ou un abandon (`quit`). Expose aussi des fonctions **pures** (sans `print()`/`input()`) réutilisées par l'interface web : `apply_rest`, `apply_narrative_outcome`, `pick_enemy`, `resolve_transition`.
+- `app.py` : interface **web** (Flask) — même moteur de jeu que la console, aucune logique de résolution dupliquée. Voir §1.14.
+- Sélection du provider via `LLM_PROVIDER` dans `.env` (`anthropic` / `openai` / `gemini`).
+- `.env` (clés API réelles + `FLASK_SECRET_KEY`, jamais commité) / `.gitignore` (exclut `.env`, `__pycache__/`, environnements virtuels).
+
+### 1.14 Interface web (Flask) — menu de scénario et affichage par scène
+
+`app.py` sert une interface graphique : rendu serveur classique pour le chargement initial d'une scène, puis **mises à jour en AJAX** (JSON + fragment HTML) pour chaque action du joueur — pas de rechargement de page pendant la partie.
+
+| Route | Rôle |
+|---|---|
+| `GET /` | Menu : liste les scénarios (`SCENARIOS`), avec l'image et le texte de leur scène de départ, et un bouton "Jouer" par scénario. |
+| `POST /start/<scenario_key>` | Initialise une nouvelle partie dans la session (joueur, scène de départ) et redirige vers `/play`. |
+| `GET /play` | Rendu complet de la page pour la scène courante (image, jauges, texte, formulaire) — uniquement au premier chargement ou à un rafraîchissement. |
+| `POST /play` | Appelée en `fetch()` par le JS à chaque soumission du joueur. Traite l'action (voir le flux en deux temps ci-dessous) et répond en **JSON** : `{"redirect": url}` si la partie se termine, ou `{"html": "..."}` — un fragment (`_scene_body.html`) que le JS injecte à la place du contenu courant, sans navigation ni rechargement. |
+| `GET /end` | Affiche le message de fin (victoire/défaite/fuite) et un lien vers le menu. |
+| `POST /quit` | Abandonne la partie en cours (soumission de formulaire classique — navigation normale, pas d'AJAX), retour au menu. |
+
+**État de la partie** : entièrement dans la session Flask (cookie signé via `FLASK_SECRET_KEY`) — `scenario_key`, `current_scene_id`, `player`, `enemy`, `messages` (historique de conversation LLM pour la scène de combat en cours), `last_turn` (dernier résultat à afficher).
+
+**Flux en deux temps pour `narrative`/`combat`** : une soumission calcule le résultat (appel LLM + `resolve_action`/`apply_narrative_outcome`) et l'affiche sur la **même** scène, sans avancer ; c'est la soumission suivante (bouton "Continuer", une fois le résultat visible) qui déclenche réellement la transition vers la scène suivante. Ça garantit que le joueur voit toujours le résultat d'un tour — y compris le coup final d'un combat — avant de passer à la suite. Les scènes `narration`/`rest` n'ont qu'une seule soumission possible ("Continuer").
+
+**Client (`scene.html`, bloc `scripts`)** : intercepte la soumission du formulaire d'action (couvre à la fois le clic sur le bouton et la touche Entrée, puisque les deux déclenchent le même évènement `submit` du `<form>`), désactive le champ et le bouton, affiche "Le Maître du Jeu réfléchit..." pendant l'appel, envoie la requête en `fetch()` (pas de rechargement de page, donc pas de curseur de chargement navigateur), puis remplace le contenu de `#scene-body` par le fragment reçu et réattache les évènements. `templates/_scene_body.html` est le fragment partagé, inclus une fois par `scene.html` (chargement initial) et régénéré à l'identique par chaque réponse `POST /play` — pas de duplication de la logique d'affichage entre les deux cas.
+
+**Mise en page** : `scene.html` porte la classe `.scene-page` (menu et fin de partie restent des pages normales/défilables) — hauteur `100vh`, disposition en colonne flexible, aucun défilement de la page elle-même. Seul le panneau de narration peut défiler en interne si son contenu dépasse l'espace restant (filet de sécurité, pas un usage normal). Image de scène plafonnée en hauteur (`max-height: 32vh`) plutôt que de prendre toute la largeur en 16:9 plein, pour ne pas déborder sur un écran bas (16:10).
+
+**Images de scène** : chaque scène a un chemin d'image résolu par `scenario.scene_image_path(scenario_key, scene_id, scene)` — celui fixé explicitement par le champ `image` de la scène, ou par défaut `static/images/<scenario_key>/<scene_id>.png`. Format retenu : **paysage 16:9** (généré en 640×360 pour les placeholders). `generate_placeholders.py` (Pillow) génère une image de substitution pour chaque scène du bestiaire de scénarios — à relancer si de nouvelles scènes sont ajoutées, mais **pas** une fois une vraie illustration en place (le script écrase le fichier existant). `image_prompts.md` contient un prompt d'illustration prêt à l'emploi (style pixel art 16-bit cohérent sur l'ensemble) pour chaque scène, pensé pour nanobanana (Gemini image generation) — génération manuelle par l'utilisateur, pas automatisée par le code.
+
+### 1.15 Simplifications connues (non demandées à ce stade)
+
+- Les potions sont utilisables sans limite de quantité (pas d'inventaire).
+- Pas de retour en arrière possible dans le graphe (on ne revisite jamais une scène déjà quittée).
+- L'endurance/magie de l'ennemi ne sont jamais affichées, même en fin de partie.
+- Une scène narrative ne permet qu'une seule tentative (pas de boucle de dialogue multi-tours).
+- Session web stockée dans un cookie signé (pas de stockage serveur) — suffisant pour un prototype local, mais une conversation de combat très longue pourrait approcher la limite de taille d'un cookie ; à surveiller si les scénarios s'allongent encore.
+- Pas de vraie authentification/multi-joueur sur l'interface web — une session = une partie, prévu pour un usage local mono-utilisateur.
+
+---
+
+## 2. Journal chronologique des modifications
+
+### 2026-07-04 — Conception initiale
+- Définition du concept : jeu de rôle textuel, LLM en Maître du Jeu, classificateur d'intention strict.
+- Catégories d'action définies : `ATTACK, DEFEND, FLEE, USE_ITEM, TALK, INVALID_ACTION`.
+- Prototype créé dans `~/Documents/ai-text-adventure/` : `llm_providers.py` (Anthropic + OpenAI), `main.py` (boucle console), `requirements.txt`, `.env.example`.
+- **Version initiale** : le LLM calculait lui-même `player_hp`/`enemy_hp` (dégâts 5–25 points) et `next_scene_trigger`. Limite identifiée dès le départ : peu fiable, PV pouvant dériver.
+
+### 2026-07-04 — Ajout du provider Gemini
+- `GeminiProvider` ajouté suivant le même pattern (function calling forcé, `mode="ANY"`).
+- `google-genai` ajouté à `requirements.txt`.
+- `.env` étendu avec `GEMINI_API_KEY` / `GEMINI_MODEL`.
+
+### 2026-07-04 — Sécurisation des secrets
+- Création de `.gitignore` (`.env`, `__pycache__/`, environnements virtuels) suite à la présence d'une clé API à l'apparence réelle dans `.env.example`.
+
+### 2026-07-06 — Refonte du calcul de dégâts : introduction de l'intensité
+- **Problème soulevé** : chaque action ne devrait pas infliger les mêmes dégâts avec la même force.
+- **Décision** : le LLM ne calcule plus de PV du tout. Il évalue à la place une `intensity` (FAIBLE/MOYEN/FORT), qualitative. Le code applique une formule déterministe (`resolve_action` dans `main.py`) à partir de tables de dégâts de base par catégorie + multiplicateur d'intensité.
+- Schéma JSON modifié : suppression de `player_hp`, `enemy_hp`, `next_scene_trigger` (déplacés côté code) ; ajout de `intensity`.
+
+### 2026-07-06 — Refonte du jet de réussite : `roll_success` → `roll_outcome`
+- **Problème soulevé** : un jet réussi (`roll_success = true`) infligeait quand même des dégâts au joueur sans explication — la contre-attaque ennemie était inconditionnelle, ce qui cassait l'intuition du joueur.
+- **Décision** : remplacement du booléen `roll_success` par un résultat à trois issues `roll_outcome` (`REUSSITE` / `PARTIEL` / `ECHEC`), avec des conséquences distinctes par catégorie d'action (voir §1.5).
+- Schéma JSON, prompt système et `resolve_action()` mis à jour en conséquence.
+
+### 2026-07-06 — Création de ce journal
+- Mise en place de `REGLES_JEU.md` pour tracer les règles et leur évolution en vue du cahier de règles final.
+
+### 2026-07-06 — Bestiaire, jauges d'endurance/magie, forces/faiblesses cachées
+- **Demande** : chaque ennemi doit avoir ses propres PV/magie/endurance et des forces/faiblesses cachées ; les actions du joueur doivent consommer endurance ou magie selon leur complexité ; les forces/faiblesses doivent moduler les dégâts ; des potions doivent restaurer endurance/magie et peuvent rater ; objectif d'équilibrage explicite : un troll tuable en un coup si tout est parfait, en ~3 coups normalement, avec un vrai risque de mort en cas d'enchaînement malchanceux — le tout sans rendre les combats longs/lassants.
+- **Décision de conception** : les dégâts infligés à un ennemi sont désormais un **pourcentage de ses PV max** (et non une valeur absolue) modulé par l'intensité, le résultat du jet, et un facteur ×1.7 (faiblesse touchée) / ×0.5 (force touchée) — ce choix auto-équilibre le bestiaire quel que soit le total de PV d'un ennemi, sans tables de dégâts par créature.
+- **Décision de conception** : `intensity` pilote désormais *aussi* le coût en ressource (plus l'action est puissante, plus elle coûte cher), au lieu d'un champ dédié séparé — évite la redondance dans le schéma JSON. Nouveau champ `resource_type` (ENDURANCE/MAGIE/AUCUN) indique quelle jauge est sollicitée (ou restaurée, pour `USE_POTION`).
+- **Décision de conception** : si la jauge est insuffisante pour l'intensité demandée, l'action est dégradée à l'intensité la plus haute finançable plutôt que bloquée — en cas d'épuisement total, l'action échoue automatiquement (`ECHEC` forcé).
+- **Décision de conception** : la contre-attaque ennemie puise dans l'endurance/la magie de l'ennemi et faiblit à mesure qu'il se fatigue (avec un plancher) — crée un rythme naturel qui empêche les combats de trop s'éterniser, sans logique de scripting complexe côté ennemi.
+- Nouvelle catégorie d'action `USE_POTION` (action à part entière, peut échouer via `roll_outcome`).
+- Nouveaux fichiers : `bestiaire.py` (3 ennemis : Troll des cavernes, Gobelin éclaireur, Golem de pierre) et `combat.py` (moteur de résolution extrait de `main.py`, qui grossissait trop pour rester dans un seul fichier).
+- Schéma JSON et prompt système mis à jour (`llm_providers.py`) : ajout de `resource_type`, extension d'`intensity`, ajout de la catégorie `USE_POTION`. Les forces/faiblesses des ennemis ne sont **jamais** envoyées au LLM.
+- Calibrage vérifié par simulation directe (`combat.resolve_action` sans LLM) : un coup `FORT` sur la faiblesse d'un troll (150 PV) avec `REUSSITE` a infligé 143 dégâts en test — conforme à l'objectif "quasi one-shot si tout est parfait".
+
+### 2026-07-06 — Scénarios et scènes réutilisables
+- **Problème soulevé** : un seul combat puis fin de partie ne suffit pas à faire un jeu ; il faut un déroulé/scénario. Question posée : se rapprocher d'un système façon Donjons & Dragons ?
+- **Décision** : ne pas viser un D&D complet (fiches de personnage, classes, inventaire, niveaux — un projet bien plus large), mais une structure de **scénario linéaire à scènes réutilisables** (combat / narrative / repos), pensée pour grossir progressivement sans réécrire le moteur à chaque ajout — objectif explicite du projet : "concevoir avec des briques réutilisables".
+- Nouveau fichier `scenario.py` : `SCENARIOS`, un dict de scénarios, chacun une liste ordonnée de scènes typées. Deux scénarios de démonstration : `les_cavernes_oubliees` (narrative → combat Gobelin → repos → narrative → combat Troll) et `lantre_du_golem` (narrative → combat Golem), prouvant que les mêmes briques se recombinent pour des scénarios courts ou longs.
+- Scène `narrative` : introduit une **résolution LLM allégée**, distincte du combat — nouveau contrat JSON `resolve_narrative_action` (juste `narrative` + `roll_outcome`, sans notion de dégâts/ressource puisqu'il n'y a pas de combat). Récompense (`reward`) sur `REUSSITE`, pénalité en PV (`penalty`) sur `ECHEC`, les deux à moitié sur `PARTIEL` — cohérent avec la philosophie du combat où `PARTIEL` touche les deux camps.
+- Scène `rest` : entièrement déterministe (aucun appel LLM), restaure une fraction des jauges max — sert aussi de respiration de rythme entre deux combats.
+- `llm_providers.py` restructuré : chaque provider factorise l'appel d'outil forcé dans une méthode privée `_call_tool()`, réutilisée par `get_game_response()` (combat) et le nouveau `get_narrative_response()` (narratif) — évite la duplication entre les deux contrats JSON, en ligne avec l'objectif de briques réutilisables.
+- `main.py` restructuré en moteur de scénario (`run_scenario`) qui dispatche vers `run_combat_scene` / `run_narrative_scene` / `run_rest_scene` ; la logique de combat proprement dite (`resolve_action`, bestiaire) est inchangée.
+- Testé de bout en bout avec un provider factice (sans appel LLM réel) sur les deux scénarios : enchaînement des scènes, épuisement de ressource menant à une défaite, victoire sur un golem — comportements conformes aux règles.
+
+### 2026-07-06 — Deux modes de résolution narrative : `chance` vs `jugement`
+- **Problème soulevé** : la scène de la porte (`lantre_du_golem`) réutilisait le même système de résolution que le combat (jet de dé virtuel) — mais ouvrir une porte scellée n'est pas une question de chance : soit la technique employée par le joueur est la bonne, soit elle ne l'est pas. Conflater "juger la pertinence d'une technique" et "simuler un jet de dé" ne faisait pas sens pour ce type d'obstacle.
+- **Décision** : les scènes narratives ont désormais un champ optionnel `resolution` (`scenario.py`) : `chance` (défaut, comportement inchangé — jet de dé, l'alea persiste même avec une bonne idée, adapté au danger physique/situation instable) ou `jugement` (nouveau — aucun hasard simulé, le LLM tranche de façon déterministe si la méthode décrite par le joueur est valide pour résoudre CET obstacle précis ; adapté aux énigmes/mécanismes/serrures).
+- Les deux modes partagent le même contrat JSON (`resolve_narrative_action`) et le même code de récompense/pénalité — seul le prompt système change (`NARRATIVE_SYSTEM_PROMPT_CHANCE` vs `NARRATIVE_SYSTEM_PROMPT_JUGEMENT` dans `llm_providers.py`), sélectionné par `get_narrative_response(messages, resolution=...)`.
+- Application : la scène de la porte (`lantre_du_golem`) et celle du coffre scellé par une rune (`les_cavernes_oubliees`) passent en `jugement` (mécanismes/énigmes).
+- Vérifié par simulation directe (provider factice) : chaque scène transmet bien le mode attendu au LLM.
+
+### 2026-07-06 — Uniformisation : toutes les scènes narratives passent en `jugement`
+- **Correction demandée** : la scène `eboulement` (`les_cavernes_oubliees`) était restée en `chance` par choix initial (danger physique = aléa justifié même avec une bonne technique) ; l'utilisateur a demandé que toutes les scènes narratives des scénarios existants passent en `jugement`.
+- **Effet** : les trois scènes narratives actuelles (`eboulement`, `coffre`, `porte`) sont désormais toutes en `jugement` — aucune scène narrative n'utilise plus le mode `chance` à ce stade. Le mode `chance` reste disponible dans le code (`NARRATIVE_SYSTEM_PROMPT_CHANCE`, `resolution: "chance"`) pour un futur obstacle où le hasard doit légitimement l'emporter sur une bonne technique, mais n'est plus exploité par les scénarios actuels.
+
+### 2026-07-06 — Migration vers un graphe de scènes ("livre dont vous êtes le héros")
+- **Problème constaté** : dans `lantre_du_golem`, échouer à ouvrir la porte menait quand même au combat contre le golem, exactement comme en cas de réussite — la scène narrative précédente n'avait aucune influence sur la suite du scénario, ce qui cassait la cohérence (comment le joueur se retrouve-t-il face au golem s'il n'a pas réussi à passer la porte ?).
+- **Contexte donné par l'utilisateur** : le projet va évoluer vers un vrai système à embranchements façon "livre dont vous êtes le héros", et une future étape (hors scope actuel) mettra les scènes en image. Ces deux perspectives impliquent que les scènes doivent être adressables par un identifiant stable (pas une position dans une liste), avec des transitions explicites par issue — sinon il aurait fallu remigrer la structure une seconde fois au moment d'ajouter les embranchements ou les illustrations.
+- **Décision** : `scenario.py` passe d'une **liste ordonnée de scènes** à un **graphe de scènes identifiées par id**. Chaque scène déclare son propre dict `transitions` (`{issue: id_scene_suivante}`). Trois fins de scénario globales et réutilisables (`END_VICTORY`, `END_DEFEAT`, `END_FLEE`) remplacent les anciens arrêts codés en dur dans la boucle.
+- **Décision** : l'issue `"defeat"` n'a pas besoin d'être déclarée explicitement sur chaque scène — si absente des `transitions`, le moteur (`main.py::run_scenario`) applique `END_DEFEAT` par défaut. Réduit la répétition sans perdre la possibilité de la surcharger plus tard (ex: un "vaincu mais secouru" narratif).
+- **Décision** : ajout d'un champ `image: None` (réservé) sur chaque scène — prépare la future surcouche graphique sans aucun impact sur la logique actuelle ; l'adressage par id est justement ce qui rend cette extension possible sans nouvelle migration.
+- **Application concrète** : la scène `porte` (`lantre_du_golem`) mène maintenant vers deux scènes de combat différentes selon l'issue — `golem` (normal) sur `REUSSITE`/`PARTIEL`, `golem_embuscade` (même ennemi, `intro_override` narratif différent, PV du joueur déjà entamés par la pénalité) sur `ECHEC`. Nouveau champ de scène `intro_override` sur les scènes `combat`, pour rejouer un même ennemi du bestiaire dans un contexte narratif différent sans dupliquer sa fiche.
+- `run_combat_scene`/`run_narrative_scene` ne décident plus eux-mêmes de la signification finale d'une issue (ils renvoient l'issue brute : `victory`/`flee`/`REUSSITE`/`PARTIEL`/`ECHEC`/`defeat`/`quit`) — c'est désormais `run_scenario` seul qui résout la transition et affiche le message de fin. Sépare clairement "résultat tactique de la scène" et "conséquence narrative au niveau du scénario".
+- Vérifié par simulation directe (provider factice) : un échec forcé sur la scène `porte` route bien vers `golem_embuscade` (et non `golem`) ; une réussite route vers `golem` ; une pénalité narrative mortelle (PV à 0) déclenche bien `END_DEFEAT` via le fallback, sans transition `"defeat"` déclarée explicitement sur la scène.
+
+### 2026-07-06 — Scénarios allongés : de vraies histoires (début / déroulé / fin)
+- **Retour utilisateur** : après avoir terminé `lantre_du_golem`, le scénario s'est révélé beaucoup trop court et sans réelle histoire — juste un obstacle puis un combat. Demande explicite : allonger tous les scénarios, leur donner un vrai début/déroulé/fin, enrichir l'existant et créer de nouvelles petites histoires complètes.
+- **Nouveau type de scène `narration`** : un pur moment narratif (ouverture, épilogue), sans appel LLM ni jauge modifiée — affiche un texte, attend une touche, transition unique `continue`. Ajouté spécifiquement pour donner un vrai début et une vraie fin à chaque scénario **sans payer le coût d'un appel LLM** là où il n'y a aucune décision du joueur à juger (poser le contexte, clore l'histoire) — cohérent avec l'objectif de rythme rapide déjà établi. `main.py::run_narration_scene` implémente cette brique.
+- **`les_cavernes_oubliees` enrichi** (5 → 9 scènes) : ajout d'une scène `intro` (le hook de l'histoire : la légende du trésor), d'un `corridor_piege` (obstacle supplémentaire entre le repos et le coffre) et d'une scène `epilogue` avant la victoire. Le `coffre` gagne un vrai embranchement symétrique à celui de la porte du golem : `ECHEC` mène à `troll_embuscade` (le troll est réveillé en sursaut par l'explosion de la rune) plutôt qu'au combat normal.
+- **`lantre_du_golem` enrichi** (2 → 6 scènes) : ajout d'`intro`, d'un `couloir_effondre` (obstacle avant la porte) et d'un `epilogue`.
+- **Deux nouveaux scénarios courts** ("petites histoires" demandées explicitement), preuve que les briques existantes suffisent à raconter une histoire complète sans code nouveau :
+  - `lembuscade_du_pont` (4 scènes, sans embranchement) : traversée d'un pont fragile, embuscade d'un bandit. Nouvel ennemi `bandit_des_trois_chemins` ajouté au bestiaire (PV 90, faiblesse MAGIE, force ENDURANCE) pour varier le cadre (route/forêt plutôt que grottes/temple).
+  - `la_ruse_du_gobelin` (5 scènes, avec embranchement) : traque d'un gobelin voleur en forêt. Réutilise `gobelin_eclaireur` du bestiaire avec un `intro_override` différent (voleur traqué, pas éclaireur en embuscade) — démontre qu'un même ennemi peut servir plusieurs histoires sans dupliquer sa fiche. `piste_forestiere` : `ECHEC` mène à `confrontation_surprise` (le gobelin attaque le premier) plutôt qu'à la confrontation normale.
+- **Vérification systématique de l'intégrité du graphe** (script ad hoc) : toutes les transitions de chaque scénario pointent vers un id de scène existant ou une fin valide (`END_*`), et toutes les scènes sont atteignables depuis `start`. Testé de bout en bout (provider factice) sur les 4 scénarios, y compris les branches d'échec (`troll_embuscade`, `confrontation_surprise`) — toutes menaient à une fin cohérente. Un premier test avec un "joueur" factice non-adaptatif (toujours la même ressource) a fini en défaite sur deux scénarios : confirmé comme un effet attendu de la mécanique de forces/faiblesses cachées (taper sur la force d'un ennemi sans jamais varier finit par échouer), pas un bug du nouveau contenu.
+
+### 2026-07-06 — Interface web (Flask) : menu de scénario et images de substitution
+- **Demande** : commencer à interfacer le moteur existant avec une interface graphique statique — un menu pour choisir le scénario, et des images vides par scène destinées à être remplacées par de vraies illustrations. Fournir tous les prompts d'image (nanobanana) pour chaque scène de chaque scénario.
+- **Décisions validées par l'utilisateur** (questions posées avant de coder) : interface en **Flask + HTML/CSS** (plutôt que Pygame ou Tkinter) ; **prompts fournis pour génération manuelle** par l'utilisateur (pas de génération d'image automatisée via l'API, pour ne pas consommer son quota sans accord explicite) ; format d'image **paysage 16:9**.
+- **Refactoring préalable** (`main.py`) : extraction de la logique pure de résolution — `apply_rest`, `apply_narrative_outcome`, `pick_enemy`, `resolve_transition` — auparavant mêlée aux `print()`/`input()` de la boucle console. Nécessaire pour que l'interface web partage exactement le même moteur de jeu que la console, sans dupliquer la logique de résolution (aucune des deux interfaces ne doit pouvoir diverger sur les règles).
+- **Nouveau fichier `app.py`** : interface Flask à rendu serveur classique (pas de JS/AJAX), état de partie entièrement dans la session (cookie signé). Routes : `/` (menu), `/start/<scenario_key>`, `/play` (GET affiche, POST traite), `/end`, `/quit`. Voir §1.14 du présent document pour le détail des routes et du flux.
+- **Décision de conception** : flux en deux temps pour les scènes `narrative`/`combat` — une soumission calcule et affiche le résultat sans avancer ; la soumission suivante ("Continuer") déclenche la transition. Corrige un défaut identifié en cours de conception : sans ce découpage, le coup final d'un combat (victoire/défaite) aurait fait sauter le joueur directement à la scène suivante sans jamais voir le résultat du dernier tour.
+- **Convention d'image** : `scenario.scene_image_path()` résout le chemin de chaque scène (`image` explicite sur la scène, ou `<scenario_key>/<scene_id>.png` par défaut) — utilisée à la fois par `app.py` et par le générateur de placeholders, pour garantir que les deux restent toujours synchronisés sans duplication de la convention de nommage.
+- **Nouveau fichier `generate_placeholders.py`** (Pillow) : génère une image de substitution 640×360 par scène (nom de la scène + type, sur fond sombre) dans `static/images/<scenario_key>/<scene_id>.png` — 24 images générées et vérifiées. À ne pas relancer aveuglément une fois une vraie illustration en place (écrase le fichier).
+- **Nouveau fichier `image_prompts.md`** : un prompt d'illustration par scène (24 au total), style pixel art 16-bit cohérent sur l'ensemble, cadrage 16:9, en anglais (meilleure qualité de génération), avec le chemin de destination exact pour chaque image.
+- **Limite connue** : testé par relecture attentive du code et génération réelle des 24 placeholders (Pillow disponible), mais **pas exécuté en conditions réelles** — Flask n'est pas installé dans cet environnement. À valider par l'utilisateur avec `pip install -r requirements.txt` puis `python app.py`.
+
+### 2026-07-06 — Correction : `FLASK_SECRET_KEY` vide traité comme absent
+- **Bug remonté** : `RuntimeError: The session is unavailable because no secret key was set` au lancement, alors qu'une valeur par défaut était pourtant codée dans `app.py`.
+- **Cause** : `os.getenv("FLASK_SECRET_KEY", "défaut")` ne retombe sur le défaut que si la variable est **totalement absente** de `.env` — or `.env` contenait `FLASK_SECRET_KEY=` (clé présente, valeur vide). `getenv` renvoyait donc `""`, que Flask traite comme "pas de clé".
+- **Correctif** : `os.getenv("FLASK_SECRET_KEY") or "défaut"` — l'opérateur `or` traite aussi bien l'absence que la chaîne vide comme "non défini".
+
+### 2026-07-06 — Interface web, itération UX : AJAX, indicateur de réflexion, mise en page à l'écran
+- **Demande** : soumission au clavier (Entrée) sans cliquer sur "Valider" ; tout en POST asynchrone pour éviter le curseur de chargement du navigateur ; un indicateur "réfléchit" pendant l'appel LLM ; saisie bloquée pendant ce temps ; toute l'interface de jeu tient sur un écran 16:10 sans ascenseur. Équilibrage/contenu des scénarios repoussés à plus tard — uniquement de l'UX ici.
+- **Entrée clavier** : déjà couverte nativement par un `<form>` à un seul champ texte (Entrée soumet le formulaire) — confirmé en branchant l'écouteur JS sur l'évènement `submit` du formulaire plutôt que sur le clic du bouton, donc aucune touche à gérer séparément.
+- **Décision de conception** : `/play` en POST ne renvoie plus une redirection (qui provoquait un rechargement complet de page, donc le curseur de chargement du navigateur) mais du **JSON** — soit `{"redirect": url}` (fin de partie), soit `{"html": "..."}` (fragment de scène à injecter). Le fragment (`templates/_scene_body.html`) est désormais un template à part, inclus une fois par `scene.html` au premier chargement (`GET /play`) et régénéré à l'identique par chaque `POST /play` — aucune duplication de la logique d'affichage entre les deux cas.
+- **JS ajouté** (`scene.html`, bloc `scripts`) : intercepte la soumission du formulaire d'action, désactive le champ et le bouton, affiche "Le Maître du Jeu réfléchit..." (classe CSS `.thinking` en plus, curseur `wait`), envoie la requête en `fetch()`, puis remplace le contenu de `#scene-body` par le fragment reçu et réattache les évènements (`setupSceneForm()` rappelée après chaque mise à jour). Un `fetch()` ne déclenche pas le curseur de chargement de navigation du navigateur (contrairement à une soumission de formulaire classique suivie d'une redirection), ce qui répond directement à la demande.
+- **Mise en page 16:10 sans ascenseur** : nouvelle classe `.scene-page` (appliquée uniquement sur `scene.html`, pas sur le menu ni la fin de partie qui peuvent rester des pages normales/défilables) — `height: 100vh`, disposition en colonne flexible, aucun défilement de la page elle-même. Seul le panneau de narration (`.narrative-panel`) peut défiler en interne si son contenu dépasse l'espace restant, en filet de sécurité plutôt qu'en usage normal. Image de scène plafonnée à `max-height: 32vh` (au lieu de occuper toute la largeur en 16:9 plein, ce qui aurait pu déborder sur un écran bas).
+- **Bonus (non demandé mais trouvé en testant)** : les barres de jauge affichaient `width: 100.0%` (flottant Jinja `|round`) au lieu de `100%` — corrigé en chaînant `|round|int`.
+- **Testé réellement cette fois** : `pip` et Flask se sont révélés disponibles dans l'environnement (contrairement à l'itération précédente) — cycle complet testé via le client de test Flask (`app.test_client()`) avec un provider factice : menu → démarrage → scène `narration` (transition immédiate) → scène `narrative` en deux temps (résultat affiché puis confirmation) → scène `combat` multi-tours jusqu'à victoire (deux temps sur le coup final) → épilogue → redirection `/end` → page de fin affichant bien "VICTOIRE FINALE". Aucune anomalie trouvée dans la logique Flask elle-même (une fausse alerte pendant les tests venait d'un script de test qui supposait à tort un nombre de coups fixe pour tuer un ennemi, alors que les dégâts sont volontairement aléatoires — voir §1.8).
+
+### 2026-07-08 — Correctif combat : `INVALID_ACTION` ne laisse plus l'ennemi passif
+- **Bug remonté** : face au gobelin, une action passive ("j'attends", "je ne fais rien") — probablement classée `INVALID_ACTION` par le LLM — ne déclenchait aucune riposte. L'ennemi attendait patiemment que le joueur agisse.
+- **Cause** : `combat.resolve_action()` traitait `INVALID_ACTION` comme un no-op total (`pass`), hérité de la conception initiale où cette catégorie ne visait que les actions absurdes/hors-contexte (ex: "j'achète du jambon"). Un tour gaspillé — qu'il soit absurde ou simplement passif — ne devrait pourtant jamais immobiliser l'ennemi.
+- **Correctif** : `INVALID_ACTION` déclenche désormais la contre-attaque de l'ennemi (aucun coût de ressource, aucun dégât infligé par le joueur — seule la riposte s'applique). Vérifié par appel direct de `resolve_action()`.
+
+### 2026-07-08 — Correctif scénario : un échec à l'éboulement ne doit pas mener au même endroit qu'une réussite
+- **Problème remonté** : sur `ECHEC` à la scène `eboulement`, le joueur atterrissait directement dans le combat `gobelin` — exactement comme en cas de réussite. Narrativement incohérent : échouer à franchir un éboulement qui bloque l'entrée de la caverne ne peut pas mener au même endroit (déjà en profondeur, face à un gobelin) que réussir à le franchir.
+- **Décision** : nouvelle branche sur `ECHEC` — `chemin_parallele` (scène `narration`, sans appel LLM : le joueur repère une fissure étroite contournant l'éboulement) puis `gobelin_embuscade` (même ennemi que `gobelin`, mais `intro_override` reflétant une arrivée surprise par ce passage détourné, cohérent avec le fait que le joueur a pris un chemin plus risqué). `REUSSITE`/`PARTIEL` restent inchangés (`gobelin` direct). Même pattern que `porte`/`golem_embuscade` déjà en place — pas de nouvelle mécanique, juste une nouvelle combinaison des briques existantes (narration + combat + intro_override).
+- `les_cavernes_oubliees` passe ainsi de 9 à 11 scènes.
+- `generate_placeholders.py` relancé pour les 2 nouvelles scènes (26 images au total). `image_prompts.md` complété avec les prompts correspondants.
+- Vérifié par simulation (intégrité du graphe + parcours AJAX complet forçant l'échec) : `eboulement` en `ECHEC` mène bien à `chemin_parallele` puis `gobelin_embuscade`, jamais directement à `gobelin`.
+
+### 2026-07-08 — Incident : `generate_placeholders.py` a écrasé des illustrations déjà en place
+- **Incident** : en relançant `generate_placeholders.py` pour créer les images des deux nouvelles scènes (`chemin_parallele`, `gobelin_embuscade`), le script a écrasé **toutes** les images du dossier `static/images/`, y compris celles que l'utilisateur avait déjà remplacées par de vraies illustrations. Le script écrasait sans condition (`img.save(path)` sur un chemin existant), malgré un avertissement explicite dans son propre docstring de ne pas le relancer aveuglément une fois de l'art en place. Aucune sauvegarde disponible (pas de dépôt git, pas de corbeille, rien à récupérer) — perte de travail confirmée.
+- **Correctif** : `generate_placeholders.py` ne crée désormais **que les images manquantes** par défaut — un fichier déjà présent (ancien placeholder ou vraie illustration) n'est jamais touché. Un fichier ne peut être régénéré que via `--force <scene_id> [<scene_id> ...]`, en nommant explicitement la ou les scènes concernées — aucune option pour tout écraser d'un coup, afin qu'une commande lancée sans réfléchir ne puisse plus reproduire l'incident.
+- **Leçon retenue** : ne plus jamais relancer un script d'écrasement de masse sur un dossier contenant potentiellement du travail utilisateur, même quand l'intention est de ne créer que quelques fichiers en plus.
+
+### 2026-07-08 — Correctif prompt combat : `INVALID_ACTION` déclenché trop facilement
+- **Bug remonté** : des actions de combat réelles et plausibles étaient parfois classées `INVALID_ACTION` par le LLM (provider Gemini configuré, `gemini-2.5-flash`), ce qui — depuis le correctif du même jour sur `combat.py` — inflige désormais une contre-attaque gratuite au joueur à chaque fois.
+- **Diagnostic** : testé en direct contre l'API Gemini réelle. Deux causes identifiées :
+  1. Le quota gratuit de `gemini-2.5-flash` est très restrictif (**5 requêtes/minute**) — un `429 RESOURCE_EXHAUSTED` a été déclenché en quelques tours de test seulement. Ça ne cause pas directement des `INVALID_ACTION` (une erreur d'API est gérée séparément, affichée comme "Erreur"), mais limite sévèrement le rythme de jeu jouable sur ce modèle.
+  2. `gemini-2.5-flash` (modèle "économique"/rapide) suit parfois mal la consigne de classification sur des actions ambiguës ou peu détaillées (ex : hésitation, recul, geste vague) — reproduit en conditions réelles.
+- **Correctif** : règle 3 du prompt système (`llm_providers.py`, `SYSTEM_PROMPT`) renforcée — `INVALID_ACTION` est désormais explicitement un dernier recours ; toute action ayant un lien plausible avec la situation (même maladroite, vague ou peu détaillée) doit être classée dans une vraie catégorie avec une intensité faible et/ou un jet raté plutôt qu'en `INVALID_ACTION`. Consigne explicite : "en cas de doute, choisis toujours l'autre catégorie."
+- Vérifié en conditions réelles (API Gemini) : les mêmes formulations vagues qui déclenchaient `INVALID_ACTION` avant le correctif sont désormais classées `DEFEND` (catégorie réelle, intensité `FAIBLE`).
+- **Point de vigilance non résolu** : le quota gratuit de `gemini-2.5-flash` (5 req/min) reste une contrainte réelle pour jouer confortablement. Si le problème persiste après ce correctif de prompt, envisager de passer `LLM_PROVIDER` sur `anthropic` ou `openai` (modèles plus capables, quotas généralement moins restrictifs) pour comparer.
+
+### 2026-07-08 — Vraie cause du "il dit que je ne fais rien" : quota Gemini journalier épuisé, pas un bug de texte vide
+- **Symptôme remonté** : sur l'interface web, deux actions qui fonctionnaient auparavant semblaient être envoyées vides — comme si le système ignorait la saisie du joueur.
+- **Diagnostic** : reproduit en conditions réelles (client de test Flask + vraie API Gemini, session injectée directement dans une scène de combat pour économiser le quota). La vraie cause n'a rien à voir avec la saisie : le quota **journalier** gratuit de `gemini-2.5-flash` (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, 20 requêtes/jour) était épuisé — en bonne partie à cause des tests intensifs faits plus tôt dans la même journée pour diagnostiquer le bug `INVALID_ACTION` précédent. Chaque appel échouait donc avec une erreur 429, mais le message d'erreur affiché était le JSON brut renvoyé par le SDK Google — illisible et non actionnable, donnant l'impression que "rien ne se passe" plutôt qu'une vraie erreur.
+- **Correctif** : nouvelle fonction `friendly_error_message()` (`app.py`) — détecte les erreurs de quota/limite de requêtes (mots-clés `429`, `RESOURCE_EXHAUSTED`, `rate_limit`, `quota`, insensible à la casse, couvre les trois fournisseurs sans dépendre de leurs classes d'exception spécifiques) et affiche un message clair et actionnable au joueur au lieu du JSON brut. Les autres erreurs restent affichées telles quelles (utile pour le débogage), préfixées de "Erreur inattendue".
+- **Non résolu, hors du contrôle du code** : le quota journalier de Gemini free tier ne se réinitialise qu'après un certain délai (indiqué par l'API,~24h glissantes) — pas de contournement côté code, seule option immédiate : changer `LLM_PROVIDER` dans `.env` vers un autre fournisseur en attendant.
+
+### 2026-07-08 — Clarification abonnement Gemini Pro vs quota API, puis repli automatique entre providers
+- **Confusion clarifiée** : l'utilisateur paie un abonnement "Gemini Pro" (app grand public / Google One) et pensait que ça couvrait aussi l'usage de l'API développeur (`generativelanguage.googleapis.com`, utilisée par ce projet). Ce sont deux produits Google distincts avec une facturation séparée — confirmé en testant `gemini-2.5-pro` en direct : `limit: 0` en free tier (encore plus restreint que flash), preuve que la clé API n'a aucun quota payant lié malgré l'abonnement app. Même famille de confusion que Claude Pro / API Anthropic identifiée tout au début du projet.
+- **Décision** : plutôt qu'un repli entre modèles Gemini (inutile ici, aucun des deux n'a de quota payant), implémentation d'un **repli entre fournisseurs**. Nouvelle classe `FallbackProvider` (`llm_providers.py`) : enchaîne une liste de providers dans l'ordre, ne bascule sur le suivant QUE si l'échec est une erreur de quota/limite de requêtes (`is_quota_error()`, mots-clés `429`/`RESOURCE_EXHAUSTED`/`rate_limit`/`quota`, partagée avec `app.py::friendly_error_message` pour éviter la duplication) — toute autre erreur (bug réel, clé invalide) remonte immédiatement sans repli, pour ne jamais masquer un vrai problème derrière un faux "quota".
+- **Configuration** : nouvelle variable `.env` optionnelle `LLM_FALLBACK_PROVIDER` — si définie, `get_provider()` enveloppe le provider principal (`LLM_PROVIDER`) dans un `FallbackProvider` vers ce second fournisseur. Vide = comportement inchangé (aucun repli). Activée avec `LLM_FALLBACK_PROVIDER=openai` dans `.env` de l'utilisateur.
+- **Limite connue de la détection** : `is_quota_error()` fait une recherche de mots-clés dans le texte de l'exception, pas une détection typée par classe d'erreur spécifique à chaque SDK — un message d'erreur non lié au quota qui contiendrait accidentellement le mot "quota" déclencherait un faux positif (repéré en écrivant le test de validation lui-même). Jugé acceptable pour un prototype : les vraies erreurs des SDK Anthropic/OpenAI/Gemini n'utilisent pas ce vocabulaire hors contexte de quota.
+- **Testé en conditions réelles** (provider factice pour la logique de bascule + vrai appel API pour le bout en bout) : bascule confirmée sur quota (Gemini épuisé -> tentative OpenAI), non-bascule confirmée sur une vraie erreur simulée (remonte telle quelle). **Découverte en testant** : la clé OpenAI configurée échoue elle aussi actuellement, avec `insufficient_quota` (pas de moyen de paiement/crédits sur ce compte OpenAI — distinct du quota gratuit journalier de Gemini). Aucun des deux fournisseurs configurés n'a de quota utilisable pour l'instant ; il faut qu'au moins un provider ait un vrai accès payant pour que le jeu fonctionne (et pour que le repli ait un fournisseur fonctionnel vers lequel basculer).
+
+### 2026-07-08 — Conteneurisation Docker + provider local Ollama (indépendance vis-à-vis des API payantes)
+- **Demande** (Lead Dev/AMOA) : suite aux blocages de quota successifs (Gemini, OpenAI), migrer vers une architecture Docker Compose avec un modèle local via Ollama (`qwen2:1.5b`), pour une indépendance totale vis-à-vis des API externes payantes.
+- **Réserve technique signalée avant implémentation** : `qwen2:1.5b` est un très petit modèle (1,5 milliard de paramètres). La mécanique de combat repose entièrement sur un tool-calling forcé avec schéma JSON strict et un jugement qualitatif nuancé (catégorie, intensité, type de ressource, résultat du jet) — une tâche déjà source de mauvaise classification avec `gemini-2.5-flash` (voir l'entrée du 2026-07-08 sur `INVALID_ACTION`). Un modèle 1,5B risque d'être encore moins fiable. Livré tel que spécifié, mais à tester sérieusement avant usage réel ; prévoir une variante Qwen plus grosse (7B+) si la classification part en vrille.
+- **`llm_providers.py`** : nouvelle classe `OllamaProvider(OpenAIProvider)` — Ollama expose une API compatible OpenAI, donc `_call_tool()`/`get_game_response()`/`get_narrative_response()` sont hérités tels quels, sans dupliquer la logique de tool-calling. Seul `__init__` diffère : `base_url` pointant vers Ollama (`OLLAMA_BASE_URL`, `http://ollama:11434/v1` sous Docker Compose) et une clé API factice (Ollama n'authentifie pas les requêtes, mais le client OpenAI exige une valeur non vide). Enregistré comme provider `"ollama"` dans `_build_provider()`.
+- **`app.py`** : `app.run()` doit désormais lier `host="0.0.0.0"` — indispensable en conteneur (le défaut `127.0.0.1` n'est joignable que depuis l'intérieur du conteneur, malgré le mapping de port dans `docker-compose.yml`). Sans ce correctif, l'app aurait démarré sans erreur mais aurait été totalement injoignable depuis l'hôte.
+- **`Dockerfile`** : image `python:3.12-slim`, couche dépendances (`requirements.txt`) séparée du code pour profiter du cache Docker, `EXPOSE 5000`. **`.dockerignore`** : exclut `.venv/`, `__pycache__/` et surtout `.env` (les secrets ne doivent jamais être intégrés dans les couches de l'image — injectés à l'exécution via `env_file` dans `docker-compose.yml`).
+- **`docker-compose.yml`** : deux services (`app`, `ollama`). Contraintes strictes respectées — volume nommé `ollama-data:/root/.ollama` (jamais de chemin relatif pour les données persistantes, conformément à la consigne), montage `/etc/localtime:/etc/localtime:ro` sur les deux services. `app` communique avec `ollama` via la résolution DNS interne de Compose (nom de service = nom d'hôte), d'où `OLLAMA_BASE_URL=http://ollama:11434/v1`.
+- **`.env`/`.env.example`** : ajout de `OLLAMA_BASE_URL`/`OLLAMA_MODEL`. `LLM_PROVIDER` reste sur `gemini` pour l'instant (pas de bascule automatique vers `ollama` sans validation manuelle du modèle, vu la réserve de fiabilité ci-dessus) — activation par le Lead Dev une fois testé.
+- **Procédure de lancement** : `docker compose up -d` puis, au tout premier lancement, `docker compose exec ollama ollama pull qwen2:1.5b` (forme recommandée, cible le service par son nom Compose plutôt que de deviner le nom exact du conteneur — alternative `docker exec -it <nom_conteneur> ollama pull qwen2:1.5b` si besoin, nom du conteneur consultable via `docker ps`).
+- **Non testé de bout en bout** : Docker n'est pas disponible dans cet environnement d'exécution — `docker-compose.yml` vérifié uniquement par parsing YAML (structure conforme), pas par un `docker compose up` réel. À valider par l'utilisateur.
+
+### 2026-07-10 — Ollama : upgrade `qwen2.5:3b` + passage en mode JSON (garde-fou technique)
+- **Demande** (Lead Dev/AMOA) : upgrader le modèle local de `qwen2:1.5b` vers `qwen2.5:3b` (mieux à même de suivre des consignes de formatage strictes), et forcer `response_format: json_object` sur l'appel API pour fiabiliser la sortie JSON, avec des exemples few-shot dans le prompt système.
+- **Incompatibilité technique identifiée avant implémentation** : `response_format: json_object` et le tool-calling forcé (`tool_choice`) sont deux mécanismes distincts et non cumulables — le premier renvoie le JSON dans `message.content`, le second dans `message.tool_calls`. Notre code ne lisait que `tool_calls` ; ajouter `response_format` sur la requête existante n'aurait rien changé (ou cassé le parsing si le modèle basculait effectivement sur `content`).
+- **Exemple few-shot fourni à corriger** : utilisait l'ancien schéma (`"roll_success": true`, booléen) au lieu du schéma actuel (`"roll_outcome"` à trois valeurs + `intensity` + `resource_type`, absents de l'exemple donné). Corrigé pour matcher exactement `GAME_STATE_SCHEMA`/`NARRATIVE_SCHEMA` actuels.
+- **Décision** : `OllamaProvider` n'hérite plus du chemin tool-calling d'`OpenAIProvider` — `get_game_response()`/`get_narrative_response()` entièrement redéfinies avec un chemin dédié `_call_json_mode()` (`response_format: json_object`, lecture de `message.content`, aucun `tools`/`tool_choice`). Nouveaux prompts `SYSTEM_PROMPT_JSON_MODE` / `NARRATIVE_SYSTEM_PROMPT_CHANCE_JSON_MODE` / `NARRATIVE_SYSTEM_PROMPT_JUGEMENT_JSON_MODE` : règles métier (`_COMBAT_RULES_CORE`, `_NARRATIVE_RULE2_*`, `_NARRATIVE_TAIL`) factorisées et partagées avec les prompts tool-calling existants (une seule source de vérité pour la logique de jeu, seule la consigne de format de sortie + les few-shot diffèrent), plus exemples few-shot corrects pour chaque schéma.
+- **Robustesse ajoutée** : `_strip_json_fencing()` — retire un éventuel balisage markdown (` ```json ... ``` `) autour du JSON, au cas où le modèle l'ajouterait malgré la consigne contraire (comportement connu des petits modèles locaux).
+- Testé : compilation + relecture du contenu des 4 prompts générés (numérotation cohérente, JSON des exemples valide, non-régression des prompts tool-calling existants). Pas de test contre un vrai Ollama (Docker indisponible dans cet environnement).
+
+### 2026-07-10 — Pause du projet de conteneurisation Ollama ; clarification quota Gemini
+- **Décision utilisateur** : mise en pause du projet de conteneurisation/IA locale ("plus tard") — fichiers (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `OllamaProvider`, prompts JSON-mode) **conservés tels quels**, non supprimés, simplement non actifs (`LLM_PROVIDER` reste sur `gemini` dans `.env`, n'a d'ailleurs jamais été basculé sur `ollama`). Priorité immédiate : utiliser Google AI Studio / API Gemini gratuite.
+- **Piste explorée et invalidée** : passer sur `gemini-1.5-flash` pour un quota "généreux" (suggestion rapportée par l'utilisateur). Testé en direct : `404 NOT_FOUND` — modèle retiré de l'API. `ListModels` confirme qu'il n'apparaît plus au catalogue.
+- **Investigation du vrai quota disponible sur ce compte** : `gemini-2.0-flash` et `gemini-2.0-flash-lite` testés en direct → limite gratuite de **0** requête sur ce projet (pas "épuisée", carrément indisponible en gratuit pour ces modèles sur ce compte). Seul `gemini-2.5-flash` a un quota gratuit réel (20 req/jour, confirmé §2026-07-08). **Pas d'alternative "plus généreuse" à essayer sans passer par la facturation payante.**
+- **Bonne nouvelle constatée en testant** : le quota journalier de `gemini-2.5-flash` s'était reseté depuis le 2026-07-08 — fonctionnel de nouveau, vérifié par un appel réel. `.env` était déjà configuré dessus, aucun changement de code nécessaire pour rejouer immédiatement.
+- **Point de vigilance qui reste valable** : 20 requêtes/jour se consomme vite (chaque tour de combat = 1 requête). Budgéter les tests/parties en conséquence tant que la facturation n'est pas activée sur au moins un fournisseur.
+
+### 2026-07-10 — Ajout du provider GroqCloud
+- **Suggestion utilisateur** : envisager Groq (API compatible OpenAI, inférence LPU très rapide, tier gratuit réputé plus généreux que les quotas Gemini rencontrés).
+- **Décision** : `GroqProvider(OpenAIProvider)` (`llm_providers.py`) — à la différence d'`OllamaProvider`, réutilise intégralement le chemin tool-calling hérité (`_call_tool`/`get_game_response`/`get_narrative_response`), sans mode JSON dégradé : les modèles Groq (Llama 3.x, notamment le 70B) sont bien plus grands que `qwen2.5:3b` et suivent le tool-calling forcé de façon fiable. Modèle par défaut : `llama-3.3-70b-versatile` (`GROQ_MODEL`, `llama-3.1-8b-instant` en alternative plus légère si le quota gratuit du 70B s'avère trop serré).
+- **Garde-fou ajouté** : contrairement à Ollama, Groq authentifie réellement les requêtes — `GroqProvider` lève une erreur claire et immédiate si `GROQ_API_KEY` est absente, plutôt que de laisser le client OpenAI retomber silencieusement sur `OPENAI_API_KEY` (présente dans `.env` pour un tout autre fournisseur) et échouer plus loin avec une erreur d'authentification confuse contre les serveurs Groq. Même classe de bug que le `FLASK_SECRET_KEY` vide corrigé le 2026-07-06 — device de garde appliqué preventivement cette fois.
+- Enregistré comme provider `"groq"` dans `_build_provider()`. `.env`/`.env.example` mis à jour (`GROQ_API_KEY`, `GROQ_MODEL`).
+- **Non testé en conditions réelles** : aucune clé API Groq disponible dans cet environnement — vérifié uniquement que l'instanciation échoue proprement sans clé (message d'erreur clair et actionnable). L'utilisateur doit créer une clé gratuite sur console.groq.com, la renseigner dans `.env`, puis passer `LLM_PROVIDER=groq` (ou `LLM_FALLBACK_PROVIDER=groq`, probablement plus judicieux vu qu'il a un vrai quota disponible contrairement à `openai` actuellement) pour valider en conditions réelles.
+
+### 2026-07-10 — Bug critique corrigé : le formulaire d'action envoyait une requête VIDE
+- **Symptôme remonté** : peu importe le texte tapé ("je ne fais rien" comme de vraies attaques), le Maître du Jeu semblait improviser une action sans rapport, y compris parfois un "coup final et décisif" hallucinné en pleine forme sur un ennemi qui n'était pas mort. Ressenti utilisateur : "le contexte de mes actions n'est pas pris en compte".
+- **Fausse piste explorée en premier** : suspicion d'un problème de classification LLM (`INVALID_ACTION` mal géré, dérive narrative sur historique long). Testé intensivement en direct contre Gemini et Groq (message isolé, combat de 3-4 tours, ennemi quasi mort) via `provider.get_game_response()` directement — **aucune reproduction**, classification systématiquement correcte. Cette voie de test contournait entièrement le JavaScript du navigateur, donc ne pouvait structurellement pas révéler un bug front-end.
+- **Diagnostic final, sur indication de l'utilisateur** : l'onglet Réseau du navigateur montrait **aucun payload** sur la requête `POST /play` — le formulaire partait vide, quel que soit le texte tapé.
+- **Cause réelle** (`templates/scene.html`, fonction `onActionSubmit`) : le JS désactivait le champ de saisie (`input.disabled = true`) **avant** de construire `new FormData(form)`. Un champ HTML `disabled` est automatiquement exclu de `FormData` — comportement standard du DOM (seuls les contrôles "enabled" sont "successful" au sens de la spec HTML), pas un bug du navigateur. Résultat : `action_text` n'atteignait jamais le serveur, qui recevait une chaîne vide et l'envoyait telle quelle au LLM — qui inventait alors une action plausible à partir de rien plutôt que de refuser ou d'halluciner un "je ne fais rien" correctement classé.
+- **Portée réelle du bug** : touchait **toutes** les actions du joueur sur l'interface web depuis l'introduction du flux AJAX (voir l'entrée du 2026-07-08 sur l'itération UX "thinking"), pas seulement les actions passives — le contenu du champ n'a probablement jamais été transmis correctement une fois ce flux en place.
+- **Correctif** : capturer `new FormData(form)` **avant** de désactiver les champs (une seule inversion de deux lignes).
+- **Vérifié en navigateur réel** (Chrome headless, `google-chrome --headless --dump-dom`, disponible dans cet environnement) : reproduction du bug ET validation du correctif sur une page de test isolée reproduisant exactement la séquence d'opérations du code réel — `disable` puis `FormData` → champ absent (`has action_text: false`) ; `FormData` puis `disable` → champ présent avec la bonne valeur. Confirme que la piste "classification LLM" testée en premier n'était pas la cause — la vraie cause était entièrement côté navigateur, invisible à toute investigation limitée au backend/API.
+
+### 2026-07-10 — `les_cavernes_oubliees` : trois retouches narratives (continuité, piège létal, indice sur le coffre)
+- **Demande utilisateur** : trois défauts narratifs remontés sur ce scénario. (1) Sur `ECHEC` à `eboulement`, le combat `gobelin` qui suit (branche REUSSITE/PARTIEL, pas la branche `chemin_parallele`) se déroulait dans une grotte générique, sans lien visuel/narratif avec le passage tout juste dégagé. (2) `corridor_piege` n'avait aucun véritable enjeu — sa pénalité (10 PV) passait inaperçue, alors que le texte évoquait un piège "ancien". (3) Le coffre scellé doit désormais laisser entrevoir un objet capable de tuer le troll suivant quasi instantanément.
+- **Décision pour le point (1)** : nouveau champ `intro_override` sur la scène `gobelin` — le texte d'intro ancre explicitement le combat dans le passage du rockslide tout juste dégagé ("À peine le passage dégagé, un gobelin éclaireur surgit de l'obscurité du boyau nouvellement ouvert..."), plutôt qu'un texte de combat générique. Aucun changement de transition : seule la scène `gobelin` (issue REUSSITE/PARTIEL de `eboulement`) est concernée, `gobelin_embuscade` (issue ECHEC, via `chemin_parallele`) reste inchangée — c'est déjà une scène narrativement distincte.
+- **Décision pour le point (2)** : `corridor_piege` reste une scène `narrative` en mode `jugement` (contourner/bondir par-dessus = bonne méthode, marcher dessus = mauvaise), mais le texte explicite désormais clairement ce choix, et la pénalité passe de 10 à **80 PV**. Choix technique : aucune nouvelle mécanique nécessaire — `apply_narrative_outcome` (`main.py`/`app.py`) applique déjà la pénalité en dégâts PV, et le fallback `END_DEFEAT` sur PV ≤ 0 (établi dans la migration en graphe du 2026-07-06) gère déjà la "mort brutale" si le joueur déclenche le piège avec des PV déjà entamés (ex : combat contre le gobelin qui a mal tourné juste avant). Les trois issues (`REUSSITE`/`PARTIEL`/`ECHEC`) gardent la même transition (`coffre`) — c'est la pénalité elle-même, pas un embranchement, qui porte le risque de mort, cohérent avec le mode `jugement` où l'issue reflète la pertinence de la méthode plutôt qu'un tirage de dé.
+- **Décision pour le point (3), après clarification avec l'utilisateur (question posée avant de coder)** : option **"Narratif seul"** retenue parmi trois proposées — aucune nouvelle mécanique de combat (pas d'objet, pas d'inventaire, pas de bonus de dégâts codé en dur). Le texte de `coffre` est enrichi pour laisser entrevoir une arme aux symboles arcaniques baignée d'une lueur bleutée à l'intérieur du coffre, sans jamais nommer explicitement sa fonction. Ce choix s'appuie entièrement sur la mécanique déjà en place : la faiblesse cachée du troll est `MAGIE` (×1.7 aux dégâts, §1.7/§1.9), et un coup `FORT` + `REUSSITE` sur cette faiblesse peut déjà infliger plus de 100 % des PV max de l'ennemi (calibrage vérifié le 2026-07-06, §1.8) — donc un joueur qui décrit une action magique inspirée par cet indice narratif obtient déjà, avec le système existant, l'expérience d'un "coup qui tue le troll quasi instantanément", sans qu'aucune ligne de code ne soit ajoutée. Cohérent avec le principe déjà établi que les forces/faiblesses ne sont jamais révélées explicitement au joueur (§1.7) — l'indice reste une suggestion narrative, pas une confirmation.
+- **`image_prompts.md` réécrit pour `les_cavernes_oubliees`** : introduction de quatre **descripteurs récurrents** (joueur, gobelin, troll, environnement grotte), repris mot pour mot dans les 11 prompts du scénario pour une cohérence visuelle stricte d'une image à l'autre (même personnage, mêmes ennemis, même style de grotte). Le prompt de la scène `gobelin` décrit désormais explicitement le même lieu que celui de `eboulement` (passage de rockslide fraîchement dégagé, gravats encore visibles) au lieu d'ombres de grotte génériques — cohérent avec le point (1). Le prompt de `corridor_piege` insiste sur des ossements et armes brisées près des dalles suspectes pour rendre le danger plus lisible visuellement. Le prompt de `coffre` montre le couvercle entrouvert laissant deviner l'arme runique lumineuse, cohérent avec le point (3).
+- Vérifié : `python3 -m py_compile scenario.py` sans erreur ; script ad hoc de vérification d'intégrité du graphe (toutes les transitions de `les_cavernes_oubliees` pointent vers un id de scène existant ou une fin `END_*` valide) — aucune régression sur les 11 scènes.
+- **Non fait à ce stade** : pas de régénération des placeholders (`generate_placeholders.py` ne touche de toute façon jamais un fichier déjà présent par défaut, voir l'incident du 2026-07-08) — les nouveaux prompts sont prêts pour une génération manuelle par l'utilisateur mais aucune image n'a été régénérée automatiquement.

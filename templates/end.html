@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Fin de l'aventure{% endblock %}
+{% block content %}
+<h1 class="end-{{ end_info.kind }}">{{ end_info.message }}</h1>
+<div class="panel" style="text-align:center;">
+    <a class="button-link" href="{{ url_for('menu') }}">Retour au menu</a>
+</div>
+{% endblock %}

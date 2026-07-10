@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ scenario_key }} — {{ scene_id }}{% endblock %}
+{% block page_class %}scene-page{% endblock %}
+{% block content %}
+<div id="scene-body">
+    {% include "_scene_body.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function setupSceneForm() {
+    const container = document.getElementById('scene-body');
+    const form = container.querySelector('.action-form');
+    if (!form) return;
+    form.addEventListener('submit', onActionSubmit);
+    const input = container.querySelector('#action-input');
+    if (input) input.focus();
+}
+
+async function onActionSubmit(event) {
+    event.preventDefault();
+    const form = event.target;
+    // IMPORTANT : capturer FormData AVANT de desactiver les champs. Un champ
+    // disabled est automatiquement exclu de FormData (comportement standard du
+    // DOM) — le construire apres desactivation envoie un formulaire vide au
+    // serveur, quel que soit le texte tape par le joueur.
+    const formData = new FormData(form);
+    const input = form.querySelector('#action-input');
+    const button = form.querySelector('button[type="submit"]');
+    const originalLabel = button.textContent;
+
+    if (input) input.disabled = true;
+    button.disabled = true;
+    button.textContent = 'Le Maître du Jeu réfléchit...';
+    form.classList.add('thinking');
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            body: formData,
+        });
+        const data = await response.json();
+
+        if (data.redirect) {
+            window.location.href = data.redirect;
+            return;
+        }
+
+        document.getElementById('scene-body').innerHTML = data.html;
+        setupSceneForm();
+    } catch (err) {
+        if (input) input.disabled = false;
+        button.disabled = false;
+        button.textContent = originalLabel;
+        form.classList.remove('thinking');
+        alert('Erreur réseau, réessaie : ' + err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', setupSceneForm);
+</script>
+{% endblock %}
