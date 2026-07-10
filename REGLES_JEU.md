@@ -164,7 +164,16 @@ La mitigation `DEFEND` (×0.5) s'applique en plus, sur les dégâts subis au tou
 | Golem de pierre | 170 | 40 | 60 | MAGIE | ENDURANCE |
 | Bandit des trois chemins | 90 | 60 | 30 | MAGIE | ENDURANCE |
 
-Un ennemi peut être fixé par une scène de combat (`enemy_key`) ou tiré au hasard si absent (`bestiaire.make_enemy`). Seuls PV et nom sont visibles par le joueur ; endurance/magie/force/faiblesse restent internes. Un même ennemi peut réapparaître dans plusieurs scénarios ou plusieurs scènes d'un même scénario avec un `intro_override` différent (ex : Golem de pierre en combat normal vs embuscade, Gobelin éclaireur dans deux histoires distinctes) — pas besoin de dupliquer sa fiche.
+Chaque ennemi possède également un champ **`personality`** — une description narrative de son caractère et de ses comportements en combat (réactions aux blessures, façon de s'exprimer ou non, posture face à la défaite). Ce champ est transmis au LLM lors de l'appel de narration (§1.11) pour que les gestes, sons et paroles de l'ennemi soient cohérents avec sa nature d'un tour à l'autre, sans jamais être cités mot pour mot.
+
+| Ennemi | Personnalité |
+|---|---|
+| Troll des cavernes | Brutal et primaire — ne parle jamais, grogne et rugit, frappe avec une force bestiale ; encaisse les premiers coups sans broncher, puis entre dans une rage aveugle quand sérieusement blessé |
+| Gobelin éclaireur | Rapide et narquois — ricane et provoque en langage gutturral, cherche à esquiver plutôt qu'encaisser ; devient fuyant et désespéré quand acculé, peut tenter de supplier |
+| Golem de pierre | Silencieux et implacable — aucune émotion, aucune parole, mouvements lents mais inexorables ; indifférent aux blessures légères, mais ses craquelures s'élargissent à mesure qu'il s'affaiblit |
+| Bandit des trois chemins | Arrogant et calculateur — provoque verbalement, jauge son adversaire avec un sourire mauvais ; peut feindre la faiblesse ou supplier selon la situation |
+
+Un ennemi peut être fixé par une scène de combat (`enemy_key`) ou tiré au hasard si absent (`bestiaire.make_enemy`). Seuls PV et nom sont visibles par le joueur ; endurance/magie/force/faiblesse/personnalité restent internes (la personnalité se découvre par l'observation des comportements narratifs, jamais par un affichage explicite). Un même ennemi peut réapparaître dans plusieurs scénarios ou plusieurs scènes d'un même scénario avec un `intro_override` différent — pas besoin de dupliquer sa fiche.
 
 ### 1.9bis Scénarios disponibles
 
@@ -213,7 +222,14 @@ Le code applique immédiatement `combat.resolve_action()` sur ce résultat et ca
 }
 ```
 
-Cette séparation garantit que le LLM ne peut pas écrire "l'ennemi ne semble pas vouloir tomber" si le code vient de le tuer. Le contexte mécanique injecté (issue, dégâts, survie de l'ennemi) n'est pas stocké dans l'historique de conversation — seule la narration finale y figure, comme avant.
+Le contexte injecté par `build_resolution_context()` contient, dans l'ordre :
+- La **personnalité** de l'ennemi (cadre d'interprétation de tous les faits qui suivent)
+- La **sévérité qualitative du coup** infligé (égratignure / modéré / sévère / dévastateur / quasi fatal), calculée en % des PV max de l'ennemi
+- L'**état de santé de l'ennemi** après le coup (en pleine forme / blessé / affaibli / agonisant)
+- L'**état de santé du joueur** après le tour (en forme / blessé / affaibli / état critique)
+- L'**issue du tour** (victory / defeat / flee / combat en cours)
+
+Ces données permettent au LLM de calibrer l'intensité dramatique (une égratignure ≠ un coup quasi fatal), le ton (un ennemi agonisant se bat différemment d'un ennemi en pleine forme), et le comportement de l'ennemi (cohérent avec sa personnalité). Le contexte mécanique n'est pas stocké dans l'historique de conversation — seule la narration finale y figure.
 
 **Narratif** (`resolve_narrative_action`, scènes `narrative`) — inchangé, un seul appel :
 
@@ -229,7 +245,7 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
 ### 1.12 Architecture technique
 
 - `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`, `GroqProvider`, `OllamaProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans `_call_tool()`, utilisée par trois méthodes publiques : `get_action_classification()` (appel 1 combat, sans narration), `get_action_narrative()` (appel 2 combat, narration informée du résultat mécanique via `_inject_resolution_context`) et `get_narrative_response()` (scènes narratives hors combat). `build_resolution_context()` construit le texte mécanique injecté dans le message avant l'appel de narration, sans modifier l'historique de conversation.
-- `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées) et fabrique `make_enemy()` — inclut désormais le champ `key` (clé du bestiaire) dans l'instance, pour résoudre l'image de mort de l'ennemi (`static/images/enemies/<key>_mort.png`).
+- `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées + personnalité narrative) et fabrique `make_enemy()` — inclut les champs `key` (pour l'image de mort) et `personality` (transmis à `build_resolution_context()` pour guider la narration) dans l'instance.
 - `combat.py` : moteur de résolution déterministe (`resolve_action()`) — dégâts, coût en ressource, dégradation d'intensité, contre-attaque, potions, déclencheurs de fin.
 - `scenario.py` : scénarios (`SCENARIOS`), graphes de scènes `combat` / `narrative` / `rest` adressées par id, chacune avec ses `transitions` par issue ; expose aussi `END_VICTORY`/`END_DEFEAT`/`END_FLEE`. Ajouter un scénario ou un embranchement ne nécessite aucun changement de code.
 - `main.py` : moteur de scénario **console** (`run_scenario`) qui traverse le graphe à partir de `scenario["start"]`, dispatche chaque scène vers `run_combat_scene`, `run_narrative_scene`, `run_rest_scene` ou `run_narration_scene`, résout la transition correspondant à l'issue renvoyée, et s'arrête sur une fin (`END_*`) ou un abandon (`quit`). Expose aussi des fonctions **pures** (sans `print()`/`input()`) réutilisées par l'interface web : `apply_rest`, `apply_narrative_outcome`, `pick_enemy`, `resolve_transition`.
@@ -450,6 +466,23 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
 - `scene_context()` (`app.py`) remplace l'image de scène par l'image de mort appropriée dès que `last_turn.get("transition_outcome")` est `"victory"` ou `"defeat"`, sans modifier le template `_scene_body.html` (qui reçoit simplement une valeur `image` différente).
 - `generate_placeholders.py` génère 5 nouveaux placeholders (fond rouge sombre, visuellement distincts des images de scène) : 4 ennemis (`troll_des_cavernes_mort`, `gobelin_eclaireur_mort`, `golem_de_pierre_mort`, `bandit_des_trois_chemins_mort`) + 1 héros (`hero_mort`). Importe désormais `BESTIARY` pour itérer sur les ennemis automatiquement.
 - `image_prompts.md` complété avec les 5 prompts d'illustration correspondants.
+
+### 2026-07-10 — Narration adaptative : sévérité du coup et seuils de PV
+- **Contexte** : la refonte en deux appels LLM (classification → calcul → narration) ouvre la possibilité d'enrichir le contexte mécanique transmis au LLM avant qu'il écrive. Jusqu'ici, `build_resolution_context()` indiquait seulement "blessé mais encore debout" ou "mort" — insuffisant pour que le LLM calibre l'intensité et le ton de la narration.
+- **Amélioration 1 — sévérité du coup** : la fonction `_blow_severity()` exprime l'impact infligé en % des PV max de l'ennemi sous une étiquette qualitative (égratignure à peine visible / coup modéré / coup sévère / coup dévastateur / coup quasi fatal). Un coup à 5 % et un coup à 70 % ne doivent pas recevoir la même prose.
+- **Amélioration 2 — état de santé des combattants** : `_enemy_hp_label()` décrit l'état de l'ennemi après le tour (en pleine forme et menaçant / clairement blessé / sérieusement affaibli / agonisant) ; `_player_hp_label()` fait de même pour le joueur (en forme / blessé / affaibli / état critique). Ces étiquettes guident le ton de la narration : un ennemi agonisant se bat avec désespoir ou rage, un joueur en état critique agit sous pression de l'urgence. Les deux étiquettes ne s'affichent pas quand l'état est déjà capturé par l'issue (mort, défaite).
+- `build_resolution_context()` reçoit désormais le paramètre `player` (état post-résolution) en plus de `classification`, `resolution` et `enemy`. Signature en cascade mise à jour sur `_inject_resolution_context()`, `get_action_narrative()` dans le LLMProvider ABC, les cinq providers et le FallbackProvider, ainsi que les appelants dans `main.py` et `app.py`.
+- Le prompt narratif (`COMBAT_NARRATIVE_SYSTEM_PROMPT`, `COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE`) instruit le LLM d'utiliser ces informations pour calibrer l'intensité dramatique et le ton, sans jamais citer les libellés techniques.
+
+### 2026-07-10 — Personnalité des ennemis dans la narration
+- **Problème** : sans information sur le caractère d'un ennemi, le LLM pouvait décrire le troll comme "prudent et calculateur" ou le gobelin comme "implacable" — comportements totalement incohérents avec leur nature respective. La narration était générique d'un ennemi à l'autre.
+- **Décision** : ajout d'un champ `personality` dans chaque fiche du bestiaire, décrivant le trait de caractère narratif et les comportements attendus en combat (réactions aux blessures, présence ou absence de paroles, posture face à la défaite). Ce champ est transmis en tête du contexte mécanique injecté avant l'appel de narration — comme cadre d'interprétation de toutes les données mécaniques qui suivent.
+  - **Troll** : brutal et primaire, ne parle jamais, rage aveugle quand sérieusement blessé
+  - **Gobelin** : narquois et fuyant, ricane et provoque, peut supplier quand acculé
+  - **Golem** : silencieux et implacable, aucune émotion, craquelures visibles à mesure qu'il s'affaiblit
+  - **Bandit** : arrogant et calculateur, provoque verbalement, peut feindre la faiblesse ou supplier
+- Le prompt narratif interdit au LLM de citer la description de personnalité mot pour mot — elle doit se traduire en comportements concrets et immersifs (gestes, sons, paroles). La personnalité n'est pas affichée au joueur ; elle se découvre par l'observation des comportements au fil des combats.
+- `make_enemy()` inclut désormais `personality` dans l'instance (en plus de `key` ajouté lors de la session précédente).
 
 ### 2026-07-10 — Ollama : upgrade `qwen2.5:3b` + passage en mode JSON (garde-fou technique)
 - **Demande** (Lead Dev/AMOA) : upgrader le modèle local de `qwen2:1.5b` vers `qwen2.5:3b` (mieux à même de suivre des consignes de formatage strictes), et forcer `response_format: json_object` sur l'appel API pour fiabiliser la sortie JSON, avec des exemples few-shot dans le prompt système.
