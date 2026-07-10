@@ -50,6 +50,7 @@ def make_enemy(key: str) -> dict:
     """Instancie un ennemi de combat (stats pleines) a partir de sa fiche bestiaire."""
     template = BESTIARY[key]
     return {
+        "key": key,
         "name": template["name"],
         "intro": template["intro"],
         "hp": template["max_hp"],

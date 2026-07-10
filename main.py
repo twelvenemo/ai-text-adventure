@@ -155,21 +155,30 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
         messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
 
         try:
-            result = provider.get_game_response(messages)
+            classification = provider.get_action_classification(messages)
         except Exception as exc:
-            print(f"[ERREUR] {exc}")
+            print(f"[ERREUR classification] {exc}")
             messages.pop()
             continue
 
         resolution = resolve_action(
             player,
             enemy,
-            result["action_category"],
-            result["intensity"],
-            result["resource_type"],
-            result["roll_outcome"],
+            classification["action_category"],
+            classification["intensity"],
+            classification["resource_type"],
+            classification["roll_outcome"],
         )
-        messages.append({"role": "assistant", "content": result["narrative"]})
+
+        try:
+            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy)
+            narrative = narrative_result["narrative"]
+        except Exception as exc:
+            print(f"[ERREUR narration] {exc}")
+            narrative = "[Narration indisponible pour ce tour.]"
+
+        result = {**classification, "narrative": narrative}
+        messages.append({"role": "assistant", "content": narrative})
 
         print_combat_result(player, enemy, result, resolution)
 

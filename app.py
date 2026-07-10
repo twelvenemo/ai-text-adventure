@@ -84,15 +84,27 @@ def scene_context() -> dict:
     player = session["player"]
     enemy = session.get("enemy")
     intro_text = scene.get("intro_override") or (enemy["intro"] if enemy else None)
+    last_turn = session.get("last_turn")
+
+    # Image par defaut de la scene courante ; remplacee par l'image de mort appropriee
+    # des que le tour de combat revele une issue terminale (avant la transition de scene).
+    img = image_url(scenario_key, scene_id, scene)
+    if last_turn and last_turn.get("kind") == "combat":
+        trigger = last_turn.get("transition_outcome")
+        if trigger == "victory" and enemy:
+            img = url_for("static", filename=f"images/enemies/{enemy['key']}_mort.png")
+        elif trigger == "defeat":
+            img = url_for("static", filename="images/hero_mort.png")
+
     return {
         "scenario_key": scenario_key,
         "scene_id": scene_id,
         "scene": scene,
-        "image": image_url(scenario_key, scene_id, scene),
+        "image": img,
         "player": player,
         "enemy": enemy,
         "intro_text": intro_text,
-        "last_turn": session.get("last_turn"),
+        "last_turn": last_turn,
     }
 
 
@@ -208,14 +220,18 @@ def play_post():
             messages = session["messages"]
             messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
             try:
-                result = provider.get_game_response(messages)
+                classification = provider.get_action_classification(messages)
+                resolution = resolve_action(
+                    player, enemy,
+                    classification["action_category"], classification["intensity"],
+                    classification["resource_type"], classification["roll_outcome"],
+                )
+                narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy)
             except Exception as exc:
                 session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
                 return render_scene_fragment()
 
-            resolution = resolve_action(
-                player, enemy, result["action_category"], result["intensity"], result["resource_type"], result["roll_outcome"]
-            )
+            result = {**classification, "narrative": narrative_result["narrative"]}
             messages.append({"role": "assistant", "content": result["narrative"]})
             session["messages"] = messages
             session["player"] = player

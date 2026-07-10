@@ -162,3 +162,39 @@ Chemin de destination indiqué entre parenthèses pour chaque scène (remplace d
 `(static/images/la_ruse_du_gobelin/epilogue.png)`
 
 > Villagers celebrating joyfully as a stolen heirloom is returned at the edge of their village, warm sunset light, triumphant and heartwarming mood. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+---
+
+## Images de mort — partagées entre scénarios
+
+Ces images s'affichent au moment du coup final (victoire ou défaite), avant que le joueur clique "Continuer". Elles ne sont pas liées à un scénario spécifique : un ennemi du bestiaire peut apparaître dans plusieurs scénarios, une seule image de mort par ennemi suffit. Chemin de destination : `static/images/enemies/<key>_mort.png` pour les ennemis, `static/images/hero_mort.png` pour le héros.
+
+**Style commun** (identique au reste du projet) :
+> Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+---
+
+### Troll des cavernes — vaincu
+`(static/images/enemies/troll_des_cavernes_mort.png)`
+
+> A massive hulking cave troll with thick grey stone-like hide veined with faint glowing blue cracks, collapsed heavily on the floor of a dark cave, its huge crude wooden club fallen and broken beside it, patches of faint bioluminescent fungus glowing softly in the background, rough-hewn wet limestone cave walls, dust settling slowly in the dim torchlight, defeated aftermath mood. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+### Gobelin éclaireur — vaincu
+`(static/images/enemies/gobelin_eclaireur_mort.png)`
+
+> A small wiry goblin scout with mottled grey-green skin, ragged leather straps and bone trinkets, lying still and defeated on the ground, notched dagger fallen beside it, dim and quiet atmosphere with neutral dark background suggesting either cave or forest undergrowth, subtle dramatic lighting from above, quiet aftermath mood. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+### Golem de pierre — vaincu
+`(static/images/enemies/golem_de_pierre_mort.png)`
+
+> The shattered remains of a massive stone golem scattered across an ancient temple's stone floor, large rocky chunks and rubble spread wide, glowing cracks across the broken stones fading to darkness, dust and debris still settling in dim temple lighting, dramatic sense of a powerful guardian finally fallen, victorious aftermath mood. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+### Bandit des trois chemins — vaincu
+`(static/images/enemies/bandit_des_trois_chemins_mort.png)`
+
+> A bandit in worn ragged clothes lying defeated on a dusty mountain road, short curved blade dropped beside him, a misty ravine and rope bridge visible in the background, overcast moody sky, quiet road atmosphere after a skirmish, subdued light, calm defeated aftermath. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+### Héros — vaincu
+`(static/images/hero_mort.png)`
+
+> A lone hooded adventurer in worn leather armor collapsed on the ground, unconscious and defeated, their short sword fallen just out of reach, dramatic single light source from above casting long shadows, dark and somber atmosphere, sense of a hard-fought battle lost, game over mood. Pixel art, 16-bit era retro RPG game art style, atmospheric and moody lighting, rich earthy color palette, highly detailed environment, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.

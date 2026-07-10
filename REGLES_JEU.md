@@ -188,15 +188,14 @@ Ajouter un scénario ou un embranchement = ajouter/relier des entrées dans `SCE
 | `flee` | Catégorie `FLEE` avec résultat `REUSSITE` ou `PARTIEL` |
 | `none` | Le combat continue |
 
-### 1.11 Contrats JSON stricts (LLM → code)
+### 1.11 Contrats JSON stricts (LLM → code) — deux appels pour le combat
 
-Le LLM ne peut **jamais** répondre en texte libre. Deux contrats distincts selon le type de scène :
+Le LLM ne peut **jamais** répondre en texte libre. Le combat se déroule en **deux appels LLM distincts** (classification puis narration), afin que la narration soit toujours cohérente avec le résultat mécanique réellement calculé.
 
-**Combat** (`update_game_state`, utilisé par les scènes `combat`) :
+**Combat — appel 1 : classification** (`classify_combat_action`) :
 
 ```json
 {
-  "narrative": "texte immersif en francais, 2-4 phrases, sans chiffres de PV/endurance/magie",
   "action_category": "ATTACK | DEFEND | FLEE | USE_ITEM | USE_POTION | TALK | INVALID_ACTION",
   "roll_outcome": "REUSSITE | PARTIEL | ECHEC",
   "intensity": "FAIBLE | MOYEN | FORT",
@@ -204,7 +203,19 @@ Le LLM ne peut **jamais** répondre en texte libre. Deux contrats distincts selo
 }
 ```
 
-**Narratif** (`resolve_narrative_action`, utilisé par les scènes `narrative`) — volontairement plus léger, pas de notion de dégâts/ressource puisqu'il n'y a pas de combat :
+Le code applique immédiatement `combat.resolve_action()` sur ce résultat et calcule les dégâts réels, l'état des PV, et le déclencheur de fin (`victory` / `defeat` / `flee` / `none`).
+
+**Combat — appel 2 : narration** (`generate_combat_narrative`) — reçoit le contexte mécanique calculé via `build_resolution_context()` injecté dans le message utilisateur :
+
+```json
+{
+  "narrative": "texte immersif en francais, 2-4 phrases, strictement coherent avec le resultat mecanique (mort si victory, chute si defeat, etc.)"
+}
+```
+
+Cette séparation garantit que le LLM ne peut pas écrire "l'ennemi ne semble pas vouloir tomber" si le code vient de le tuer. Le contexte mécanique injecté (issue, dégâts, survie de l'ennemi) n'est pas stocké dans l'historique de conversation — seule la narration finale y figure, comme avant.
+
+**Narratif** (`resolve_narrative_action`, scènes `narrative`) — inchangé, un seul appel :
 
 ```json
 {
@@ -213,12 +224,12 @@ Le LLM ne peut **jamais** répondre en texte libre. Deux contrats distincts selo
 }
 ```
 
-Le code reçoit ce JSON, applique `combat.resolve_action()` (combat) ou la logique de récompense/pénalité de la scène (narratif), et c'est lui seul qui détient/modifie l'état réel des jauges — jamais le LLM. Les forces/faiblesses de l'ennemi ne sont jamais envoyées au LLM (ni dans le prompt système, ni dans l'état de tour).
+Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les forces/faiblesses de l'ennemi ne sont jamais envoyées au LLM (ni dans le prompt système, ni dans l'état de tour, ni dans le contexte mécanique injecté).
 
 ### 1.12 Architecture technique
 
-- `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans une méthode privée `_call_tool()`, réutilisée par `get_game_response()` (combat) et `get_narrative_response()` (narratif) — brique commune aux deux contrats JSON.
-- `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées) et fabrique `make_enemy()`.
+- `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`, `GroqProvider`, `OllamaProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans `_call_tool()`, utilisée par trois méthodes publiques : `get_action_classification()` (appel 1 combat, sans narration), `get_action_narrative()` (appel 2 combat, narration informée du résultat mécanique via `_inject_resolution_context`) et `get_narrative_response()` (scènes narratives hors combat). `build_resolution_context()` construit le texte mécanique injecté dans le message avant l'appel de narration, sans modifier l'historique de conversation.
+- `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées) et fabrique `make_enemy()` — inclut désormais le champ `key` (clé du bestiaire) dans l'instance, pour résoudre l'image de mort de l'ennemi (`static/images/enemies/<key>_mort.png`).
 - `combat.py` : moteur de résolution déterministe (`resolve_action()`) — dégâts, coût en ressource, dégradation d'intensité, contre-attaque, potions, déclencheurs de fin.
 - `scenario.py` : scénarios (`SCENARIOS`), graphes de scènes `combat` / `narrative` / `rest` adressées par id, chacune avec ses `transitions` par issue ; expose aussi `END_VICTORY`/`END_DEFEAT`/`END_FLEE`. Ajouter un scénario ou un embranchement ne nécessite aucun changement de code.
 - `main.py` : moteur de scénario **console** (`run_scenario`) qui traverse le graphe à partir de `scenario["start"]`, dispatche chaque scène vers `run_combat_scene`, `run_narrative_scene`, `run_rest_scene` ou `run_narration_scene`, résout la transition correspondant à l'issue renvoyée, et s'arrête sur une fin (`END_*`) ou un abandon (`quit`). Expose aussi des fonctions **pures** (sans `print()`/`input()`) réutilisées par l'interface web : `apply_rest`, `apply_narrative_outcome`, `pick_enemy`, `resolve_transition`.
@@ -247,7 +258,12 @@ Le code reçoit ce JSON, applique `combat.resolve_action()` (combat) ou la logiq
 
 **Mise en page** : `scene.html` porte la classe `.scene-page` (menu et fin de partie restent des pages normales/défilables) — hauteur `100vh`, disposition en colonne flexible, aucun défilement de la page elle-même. Seul le panneau de narration peut défiler en interne si son contenu dépasse l'espace restant (filet de sécurité, pas un usage normal). Image de scène plafonnée en hauteur (`max-height: 32vh`) plutôt que de prendre toute la largeur en 16:9 plein, pour ne pas déborder sur un écran bas (16:10).
 
-**Images de scène** : chaque scène a un chemin d'image résolu par `scenario.scene_image_path(scenario_key, scene_id, scene)` — celui fixé explicitement par le champ `image` de la scène, ou par défaut `static/images/<scenario_key>/<scene_id>.png`. Format retenu : **paysage 16:9** (généré en 640×360 pour les placeholders). `generate_placeholders.py` (Pillow) génère une image de substitution pour chaque scène du bestiaire de scénarios — à relancer si de nouvelles scènes sont ajoutées, mais **pas** une fois une vraie illustration en place (le script écrase le fichier existant). `image_prompts.md` contient un prompt d'illustration prêt à l'emploi (style pixel art 16-bit cohérent sur l'ensemble) pour chaque scène, pensé pour nanobanana (Gemini image generation) — génération manuelle par l'utilisateur, pas automatisée par le code.
+**Images de scène** : chaque scène a un chemin d'image résolu par `scenario.scene_image_path(scenario_key, scene_id, scene)` — celui fixé explicitement par le champ `image` de la scène, ou par défaut `static/images/<scenario_key>/<scene_id>.png`. Format retenu : **paysage 16:9** (généré en 640×360 pour les placeholders). `generate_placeholders.py` (Pillow) génère une image de substitution pour chaque scène du bestiaire de scénarios — à relancer si de nouvelles scènes sont ajoutées, mais **pas** une fois une vraie illustration en place (le script n'écrase jamais un fichier existant par défaut). `image_prompts.md` contient un prompt d'illustration prêt à l'emploi (style pixel art 16-bit cohérent sur l'ensemble) pour chaque scène et chaque image de mort, pensé pour nanobanana (Gemini image generation) — génération manuelle par l'utilisateur, pas automatisée par le code.
+
+**Images de mort** : `scene_context()` (`app.py`) remplace l'image de scène par une image de mort dès que `last_turn` révèle une issue terminale de combat, avant que le joueur clique "Continuer" :
+- **Victoire** (`transition_outcome == "victory"`) : `static/images/enemies/<enemy.key>_mort.png` — une image par ennemi du bestiaire, stockée dans un dossier partagé entre scénarios (un ennemi peut apparaître dans plusieurs scénarios, une seule image de mort suffit).
+- **Défaite** (`transition_outcome == "defeat"`) : `static/images/hero_mort.png` — image générique du héros vaincu.
+`generate_placeholders.py` génère également ces placeholders (fond rouge sombre pour les distinguer visuellement des images de scène normales). Les prompts d'illustration correspondants sont dans `image_prompts.md`.
 
 ### 1.15 Simplifications connues (non demandées à ce stade)
 
@@ -415,6 +431,25 @@ Le code reçoit ce JSON, applique `combat.resolve_action()` (combat) ou la logiq
 - **`.env`/`.env.example`** : ajout de `OLLAMA_BASE_URL`/`OLLAMA_MODEL`. `LLM_PROVIDER` reste sur `gemini` pour l'instant (pas de bascule automatique vers `ollama` sans validation manuelle du modèle, vu la réserve de fiabilité ci-dessus) — activation par le Lead Dev une fois testé.
 - **Procédure de lancement** : `docker compose up -d` puis, au tout premier lancement, `docker compose exec ollama ollama pull qwen2:1.5b` (forme recommandée, cible le service par son nom Compose plutôt que de deviner le nom exact du conteneur — alternative `docker exec -it <nom_conteneur> ollama pull qwen2:1.5b` si besoin, nom du conteneur consultable via `docker ps`).
 - **Non testé de bout en bout** : Docker n'est pas disponible dans cet environnement d'exécution — `docker-compose.yml` vérifié uniquement par parsing YAML (structure conforme), pas par un `docker compose up` réel. À valider par l'utilisateur.
+
+### 2026-07-10 — Narration cohérente avec le résultat mécanique : approche deux appels LLM
+- **Problème soulevé** : le LLM générait sa narration avant que le code calcule les dégâts réels — il pouvait donc écrire "l'ennemi ne semble pas vouloir tomber" alors que le calcul venait de le tuer, ou inversement décrire une mort alors que l'ennemi avait encore des PV.
+- **Cause racine** : dans l'ancien flux, `get_game_response()` demandait au LLM à la fois la classification ET la narration en un seul appel. Le LLM n'avait aucun moyen de connaître le résultat mécanique (calculé uniquement après sa réponse).
+- **Décision** : séparation en deux appels distincts par tour de combat.
+  1. `get_action_classification()` — le LLM classifie l'action (catégorie, intensité, jet, ressource) sans écrire de narration. Schéma : `{action_category, roll_outcome, intensity, resource_type}`.
+  2. `combat.resolve_action()` — le code calcule les dégâts réels, l'état des jauges, et le déclencheur de fin (`victory`/`defeat`/`flee`/`none`).
+  3. `get_action_narrative()` — le LLM reçoit le résultat mécanique réel via `build_resolution_context()` injecté dans le message utilisateur et génère une narration strictement cohérente avec ce qui s'est passé. Schéma : `{narrative}`.
+- `build_resolution_context()` construit le texte mécanique (issue, dégâts infligés/subis, survie ou mort de l'ennemi) ; `_inject_resolution_context()` l'ajoute au dernier message utilisateur sans modifier l'historique de conversation (le contexte mécanique ne persiste pas entre les tours, seule la narration finale y figure).
+- En cas d'échec du premier appel, le message utilisateur est retiré de l'historique et le joueur peut réessayer (état inchangé). En cas d'échec du second appel uniquement (après que `resolve_action()` a muté les jauges), les dégâts sont quand même appliqués et un placeholder narratif s'affiche — le jeu continue sans perte d'état cohérent.
+- Tous les providers mis à jour (`AnthropicProvider`, `OpenAIProvider`, `GroqProvider`, `OllamaProvider`, `GeminiProvider`, `FallbackProvider`). L'ancienne méthode `get_game_response()` est supprimée. `main.py` et `app.py` mis à jour en conséquence.
+
+### 2026-07-10 — Images de mort : ennemi vaincu et héros vaincu
+- **Demande** : afficher une image de l'ennemi mort en cas de victoire, et une image du héros mort en cas de défaite, au moment où le joueur voit le résultat du coup final (avant de cliquer "Continuer").
+- **Décision** : les images de mort sont stockées hors des dossiers de scénarios (`static/images/enemies/<key>_mort.png`, `static/images/hero_mort.png`) — un ennemi peut apparaître dans plusieurs scénarios, une seule image de mort suffit par ennemi.
+- `bestiaire.make_enemy()` ajoute désormais le champ `key` à l'instance de l'ennemi (la clé du bestiaire), pour que `scene_context()` puisse résoudre le chemin de l'image de mort sans dépendre des noms de scénario.
+- `scene_context()` (`app.py`) remplace l'image de scène par l'image de mort appropriée dès que `last_turn.get("transition_outcome")` est `"victory"` ou `"defeat"`, sans modifier le template `_scene_body.html` (qui reçoit simplement une valeur `image` différente).
+- `generate_placeholders.py` génère 5 nouveaux placeholders (fond rouge sombre, visuellement distincts des images de scène) : 4 ennemis (`troll_des_cavernes_mort`, `gobelin_eclaireur_mort`, `golem_de_pierre_mort`, `bandit_des_trois_chemins_mort`) + 1 héros (`hero_mort`). Importe désormais `BESTIARY` pour itérer sur les ennemis automatiquement.
+- `image_prompts.md` complété avec les 5 prompts d'illustration correspondants.
 
 ### 2026-07-10 — Ollama : upgrade `qwen2.5:3b` + passage en mode JSON (garde-fou technique)
 - **Demande** (Lead Dev/AMOA) : upgrader le modèle local de `qwen2:1.5b` vers `qwen2.5:3b` (mieux à même de suivre des consignes de formatage strictes), et forcer `response_format: json_object` sur l'appel API pour fiabiliser la sortie JSON, avec des exemples few-shot dans le prompt système.
