@@ -10,6 +10,11 @@ BESTIARY = {
     "troll_des_cavernes": {
         "name": "Troll des cavernes",
         "intro": "Un troll des cavernes surgit devant vous, sa massue prete a s'abattre.",
+        "personality": (
+            "brutal et primaire — ne parle jamais, grogne et rugit, frappe avec une force "
+            "bestiale ; encaisse les premiers coups sans broncher, puis entre dans une rage "
+            "aveugle et incontrôlable quand il est serieusement blesse"
+        ),
         "max_hp": 150,
         "max_stamina": 80,
         "max_magic": 20,
@@ -19,6 +24,11 @@ BESTIARY = {
     "gobelin_eclaireur": {
         "name": "Gobelin eclaireur",
         "intro": "Un gobelin eclaireur bondit hors des fourres, dague a la main.",
+        "personality": (
+            "rapide et narquois — ricane et lance des provocations en langage gutturral, "
+            "cherche a esquiver plutot qu'a encaisser les coups ; devient fuyant et "
+            "desespere quand acule, peut tenter de negocier ou de supplier"
+        ),
         "max_hp": 60,
         "max_stamina": 50,
         "max_magic": 10,
@@ -28,6 +38,12 @@ BESTIARY = {
     "golem_de_pierre": {
         "name": "Golem de pierre",
         "intro": "Un golem de pierre se dresse, son corps de roc grincant a chaque mouvement.",
+        "personality": (
+            "silencieux et implacable — aucune emotion, aucune parole, mouvements lents "
+            "mais inexorables comme une maree de roc ; indifferent aux blessures legeres, "
+            "mais ses craquelures s'elargissent et ses deplacements ralentissent a mesure "
+            "qu'il s'affaiblit"
+        ),
         "max_hp": 170,
         "max_stamina": 40,
         "max_magic": 60,
@@ -37,6 +53,11 @@ BESTIARY = {
     "bandit_des_trois_chemins": {
         "name": "Bandit des trois chemins",
         "intro": "Un bandit surgit de derriere un rocher, lame courte au poing et sourire mauvais.",
+        "personality": (
+            "arrogant et calculateur — provoque verbalement, jauge son adversaire avec un "
+            "sourire mauvais ; adopte un ton suppliant ou menacant selon la situation, "
+            "n'hesite pas a ruser ou a feindre la faiblesse pour reprendre l'avantage"
+        ),
         "max_hp": 90,
         "max_stamina": 60,
         "max_magic": 30,
@@ -53,6 +74,7 @@ def make_enemy(key: str) -> dict:
         "key": key,
         "name": template["name"],
         "intro": template["intro"],
+        "personality": template["personality"],
         "hp": template["max_hp"],
         "max_hp": template["max_hp"],
         "stamina": template["max_stamina"],

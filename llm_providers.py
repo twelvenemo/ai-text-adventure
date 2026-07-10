@@ -190,13 +190,19 @@ REGLES STRICTES (a respecter sans exception) :
    - Un joueur en bonne forme agit avec assurance ; un joueur en etat critique agit sous
      la pression de l'urgence — chaque geste compte, chaque erreur peut etre fatale.
 
-5. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+5. La personnalite de l'ennemi (indiquee dans le bloc [RESULTAT MECANIQUE]) doit
+   transparaitre dans chaque narration : ses gestes, postures, sons et paroles (ou
+   absence de parole) doivent etre coherents avec ce trait de caractere, qu'il soit
+   en pleine forme, blesse ou agonisant. Ne cite jamais la description de personnalite
+   mot pour mot — traduis-la en comportements concrets et immersifs.
 
-6. Ne cite pas les libelles techniques du [RESULTAT MECANIQUE] (REUSSITE, PARTIEL, ECHEC,
-   ATTACK, FORT, "egratignure", "etat critique", etc.) dans la narration — traduis-les
-   en prose immersive.
+6. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
 
-7. "narrative" doit etre un texte en francais, 2 a 4 phrases.
+7. Ne cite pas les libelles techniques du [RESULTAT MECANIQUE] (REUSSITE, PARTIEL, ECHEC,
+   ATTACK, FORT, "egratignure", "etat critique", "personnalite", etc.) dans la narration
+   — traduis-les en prose immersive.
+
+8. "narrative" doit etre un texte en francais, 2 a 4 phrases.
 """
 
 COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE = """Tu es le Maitre du Jeu (Game Master) d'un jeu de role textuel de combat.
@@ -220,9 +226,13 @@ REGLES STRICTES (a respecter sans exception) :
 4. Le ton doit refleter l'etat de sante des deux combattants : un ennemi agonisant se bat
    avec desespoir ; un joueur en etat critique agit sous pression de l'urgence.
 
-5. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+5. La personnalite de l'ennemi (indiquee dans le bloc [RESULTAT MECANIQUE]) doit
+   transparaitre dans ses gestes, sons et paroles — traduis-la en comportements concrets,
+   sans la citer textuellement.
 
-6. Ne cite pas les libelles techniques dans la narration.
+6. Ne mentionne JAMAIS de chiffres precis de PV, d'endurance ou de magie.
+
+7. Ne cite pas les libelles techniques dans la narration.
 
 FORMAT DE SORTIE ATTENDU :
 {"narrative": "..."}
@@ -284,6 +294,7 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
     lines = [
         "",
         "[RESULTAT MECANIQUE — base ta narration sur ces faits, sans les citer textuellement]",
+        f"Personnalite de {enemy['name']} : {enemy['personality']}",
         f"Action : {classification['action_category']} | Intensite effective : {resolution['effective_intensity']} | Ressource : {classification['resource_type']}",
         f"Jet : {classification['roll_outcome']}",
     ]
