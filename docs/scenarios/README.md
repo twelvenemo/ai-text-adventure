@@ -1,0 +1,27 @@
+# Documentation des scénarios
+
+Un fichier de référence par scénario : schéma du graphe, détail des scènes et de leurs
+transitions, objets et embranchements.
+
+> **Règle de maintenance** : chaque fichier doit être mis à jour à **chaque** modification
+> de son scénario dans `scenario.py` (scène ajoutée/supprimée, transition changée,
+> déclencheur d'énigme, objet, récompense/pénalité). Tout nouveau scénario reçoit son
+> fichier ici dès sa création, sur le même modèle.
+
+| Scénario | Fichier | Scènes | Ennemi final |
+|---|---|---|---|
+| Les Cavernes Oubliées | [les_cavernes_oubliees.md](les_cavernes_oubliees.md) | 15 | Troll des cavernes |
+| L'Antre du Golem | [lantre_du_golem.md](lantre_du_golem.md) | 6 | Golem de pierre |
+| L'Embuscade du Pont | [lembuscade_du_pont.md](lembuscade_du_pont.md) | 4 | Bandit des trois chemins |
+| La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 5 | Gobelin éclaireur |
+
+Les règles générales du jeu (types de scène, formules, contrats LLM) restent dans
+`REGLES_JEU.md` — ces fichiers ne documentent que le **contenu** de chaque scénario.
+
+## Issues implicites (valables dans tous les scénarios)
+
+- **Défaite** : dès que les PV du joueur tombent à 0, quelle que soit la scène
+  (pénalité narrative ou combat), le moteur applique `END_DEFEAT` — aucune scène n'a
+  besoin de déclarer cette transition.
+- **Fuite** : une fuite réussie dans n'importe quel combat mène à `END_FLEE`
+  (la quête reste inachevée).
