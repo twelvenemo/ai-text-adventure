@@ -102,7 +102,8 @@ Comportement du compteur :
 ## Le boss et les épilogues
 
 - **`gardien_combat`** (combat, `gardien_du_pont`) : **200 PV** (plus gros sac de PV du
-  jeu), endurance 90, magie 40, force cachée ENDURANCE, faiblesse cachée MAGIE.
+  jeu), endurance 90, magie 40, **attaque 24–36** (les coups les plus lourds du
+  bestiaire — le joueur a 100 PV), force cachée ENDURANCE, faiblesse cachée MAGIE.
   Personnalité : ancien et solennel, combat par devoir, sans haine ni pitié ; salue les
   beaux coups, devient silencieux et méthodique quand sérieusement blessé. Pas d'image
   de mort (direction « peu d'images »).
@@ -115,6 +116,8 @@ Comportement du compteur :
 
 - Le combat contre le boss après 3 échecs commence avec les PV restants du combat
   contre le bandit — pas de repos entre les deux. C'est voulu (le chemin « combat »
-  doit coûter cher), mais à surveiller en équilibrage.
+  doit coûter cher) et c'est chiffré depuis l'équilibrage du 2026-07-13 : ~60 % de
+  morts sur cet enchaînement en simulation (REGLES_JEU.md §1.8) — le boss évitable
+  est une vraie menace, l'énigme une vraie porte de sortie.
 - Une récompense propre à la voie de la sagesse (objet, indice pour un autre scénario)
   renforcerait le choix « répondre plutôt que combattre ».

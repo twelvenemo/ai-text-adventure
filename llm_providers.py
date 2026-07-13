@@ -39,10 +39,10 @@ CLASSIFICATION_SCHEMA = {
             "type": "string",
             "enum": ["REUSSITE", "PARTIEL", "ECHEC"],
             "description": (
-                "Resultat du jet de de virtuel. REUSSITE: succes total, le joueur ne subit "
-                "aucun contrecoup. PARTIEL: succes mitige, le joueur et l'adversaire sont "
-                "tous deux touches. ECHEC: l'action echoue, l'adversaire prend l'initiative "
-                "et le joueur ne lui inflige aucun degat."
+                "Resultat du jet de de virtuel. REUSSITE: succes total de l'action du "
+                "joueur (l'adversaire peut neanmoins riposter, c'est le code qui tranche). "
+                "PARTIEL: succes mitige, effet reduit. ECHEC: l'action echoue, l'adversaire "
+                "prend l'initiative et le joueur ne lui inflige aucun degat."
             ),
         },
         "intensity": {
@@ -318,7 +318,9 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
             lines.append(_enemy_hp_label(enemy["hp"], enemy["max_hp"], enemy["name"]))
 
     if resolution["player_dmg"] > 0:
-        lines.append("Degats subis par le joueur : il a ete touche.")
+        lines.append(
+            f"Degats subis par le joueur : {_blow_severity(resolution['player_dmg'], player['max_hp'])}."
+        )
     else:
         lines.append("Degats subis par le joueur : aucun.")
 

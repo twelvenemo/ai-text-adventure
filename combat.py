@@ -10,14 +10,19 @@ invisibles au joueur : seuls les nombres de degats resultants les laissent trans
 import random
 
 # Degats infliges a l'ennemi = pourcentage aleatoire de ses PV max, selon l'intensite.
+# Fourchettes calibrees pour qu'un combat dure 3-4 tours (equilibrage 2026-07-13) :
+# plus de mise a mort en un coup, la tension vient de l'echange de coups qui s'installe.
 INTENSITY_DAMAGE_PERCENT = {
     "FAIBLE": (0.10, 0.18),
-    "MOYEN": (0.25, 0.40),
-    "FORT": (0.40, 0.65),
+    "MOYEN": (0.20, 0.32),
+    "FORT": (0.35, 0.55),
 }
 ROLL_MULTIPLIER = {"REUSSITE": 1.0, "PARTIEL": 0.6, "ECHEC": 0.0}
-WEAKNESS_MULTIPLIER = 1.7
-STRENGTH_MULTIPLIER = 0.5
+# 1.5/0.65 (avant : 1.7/0.5) : maintenant que chaque tour de combat coute des PV,
+# taper la force d'un ennemi doit rester une lecon (combat plus long, donc plus
+# douloureux), pas une condamnation — les forces/faiblesses sont cachees par design.
+WEAKNESS_MULTIPLIER = 1.5
+STRENGTH_MULTIPLIER = 0.65
 
 # Cout en endurance/magie d'une action, croissant avec l'intensite : plus une action
 # frappe fort, plus elle coute cher (regle de conception explicite du projet).
@@ -26,10 +31,18 @@ INTENSITY_ORDER = ["FORT", "MOYEN", "FAIBLE"]
 
 POTION_RESTORE = {"REUSSITE": 45, "PARTIEL": 20, "ECHEC": 0}
 
+# Fourchette de riposte par defaut — chaque fiche du bestiaire porte sa propre
+# fourchette "attack" (un boss frappe bien plus fort qu'un gobelin) ; celle-ci ne sert
+# que de repli (ex : ennemi instancie avant l'ajout du champ, session web en cours).
 ENEMY_COUNTER_RANGE = (8, 18)
 ENEMY_COUNTER_MIN_FACTOR = 0.4  # meme epuise, l'ennemi garde un minimum de mordant
 ENEMY_COUNTER_RESOURCE_COST = 12  # endurance/magie que l'ennemi consomme a chaque riposte
 DEFEND_MITIGATION = 0.5  # reduction des degats subis au tour suivant un DEFEND reussi
+# Une attaque REUSSIE encaisse quand meme une riposte, reduite : l'ennemi vacille sous
+# le coup mais reste dangereux — un combat coute toujours quelque chose (equilibrage
+# 2026-07-13 : avant, l'ennemi ne frappait QUE sur PARTIEL/ECHEC, aucune tension).
+# 0.4 valide par simulation : ~20000 combats par profil de joueur, voir REGLES_JEU.md §1.8.
+COUNTER_STAGGERED_FACTOR = 0.4
 
 OFFENSIVE_CATEGORIES = ("ATTACK", "USE_ITEM")
 
@@ -73,7 +86,7 @@ def _enemy_counter_attack(enemy: dict) -> int:
         fraction = enemy[pool_key] / enemy["max_" + pool_key]
         factor = max(ENEMY_COUNTER_MIN_FACTOR, fraction)
         enemy[pool_key] = max(0, enemy[pool_key] - ENEMY_COUNTER_RESOURCE_COST)
-    base = random.randint(*ENEMY_COUNTER_RANGE)
+    base = random.randint(*enemy.get("attack", ENEMY_COUNTER_RANGE))
     return round(base * factor)
 
 
@@ -92,6 +105,9 @@ def resolve_action(
         restored = POTION_RESTORE[roll_outcome]
         player[pool_key] = min(player["max_" + pool_key], player[pool_key] + restored)
         resource_note = f"+{restored} {pool_key}" if restored else "potion gaspillee (echec)"
+        # Boire en plein combat laisse une ouverture : l'ennemi frappe pendant ce temps.
+        # Rend la potion tactique (quand s'offrir ce repit ?) au lieu de gratuite.
+        player_dmg = _enemy_counter_attack(enemy)
 
     elif action_category == "INVALID_ACTION":
         # Un tour gaspille sur une action hors-contexte/absurde n'immobilise pas
@@ -111,8 +127,12 @@ def resolve_action(
 
         if action_category in OFFENSIVE_CATEGORIES:
             enemy_dmg = _damage_to_enemy(enemy, effective_intensity, resource_type, roll_outcome)
-            if roll_outcome != "REUSSITE":
+            # L'ennemi riposte a chaque tour — sauf si ce coup l'abat. Une attaque
+            # REUSSIE le fait vaciller (riposte reduite) ; sinon riposte pleine.
+            if enemy["hp"] - enemy_dmg > 0:
                 player_dmg = _enemy_counter_attack(enemy)
+                if roll_outcome == "REUSSITE":
+                    player_dmg = round(player_dmg * COUNTER_STAGGERED_FACTOR)
         elif action_category == "DEFEND":
             if roll_outcome == "REUSSITE":
                 defended_next = True

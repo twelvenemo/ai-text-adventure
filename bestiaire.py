@@ -4,6 +4,10 @@ Bestiaire des ennemis.
 Chaque fiche definit les PV/endurance/magie maximum d'un ennemi ainsi que sa force et
 sa faiblesse cachees (jamais transmises au LLM ni affichees au joueur : elles ne se
 decouvrent qu'en observant les degats infliges au fil des combats).
+
+"attack" : fourchette (min, max) des degats d'une riposte de l'ennemi, avant le facteur
+de fatigue (combat.py). C'est elle qui differencie la menace reelle des ennemis — le
+joueur a 100 PV : un gobelin l'egratigne (9-15), le gardien du pont le broie (24-36).
 """
 
 BESTIARY = {
@@ -18,6 +22,7 @@ BESTIARY = {
         "max_hp": 150,
         "max_stamina": 80,
         "max_magic": 20,
+        "attack": (18, 28),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
@@ -32,6 +37,7 @@ BESTIARY = {
         "max_hp": 60,
         "max_stamina": 50,
         "max_magic": 10,
+        "attack": (9, 15),
         "weakness": "ENDURANCE",
         "strength": "MAGIE",
     },
@@ -47,6 +53,7 @@ BESTIARY = {
         "max_hp": 170,
         "max_stamina": 40,
         "max_magic": 60,
+        "attack": (20, 30),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
@@ -66,6 +73,7 @@ BESTIARY = {
         "max_hp": 200,
         "max_stamina": 90,
         "max_magic": 40,
+        "attack": (24, 36),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
@@ -80,6 +88,7 @@ BESTIARY = {
         "max_hp": 90,
         "max_stamina": 60,
         "max_magic": 30,
+        "attack": (13, 20),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
@@ -100,6 +109,7 @@ def make_enemy(key: str) -> dict:
         "max_stamina": template["max_stamina"],
         "magic": template["max_magic"],
         "max_magic": template["max_magic"],
+        "attack": template["attack"],
         "weakness": template["weakness"],
         "strength": template["strength"],
     }

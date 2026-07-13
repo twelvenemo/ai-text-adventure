@@ -101,8 +101,10 @@ Le LLM classe chaque action du joueur dans une catégorie stricte :
 | Valeur | Signification | Multiplicateur dégâts | Coût en ressource |
 |---|---|---|---|
 | `FAIBLE` | Action générique, basique | ×(0.10–0.18 des PV max ennemi) | 8 |
-| `MOYEN` | Action correcte et plausible | ×(0.25–0.40) | 18 |
-| `FORT` | Action créative, exploite intelligemment la scène ou un objet/arme | ×(0.40–0.65) | 35 |
+| `MOYEN` | Action correcte et plausible | ×(0.20–0.32) | 18 |
+| `FORT` | Action créative, exploite intelligemment la scène ou un objet/arme | ×(0.35–0.55) | 35 |
+
+Fourchettes recalibrées le 2026-07-13 (avant : MOYEN 0.25–0.40, FORT 0.40–0.65) : plus de mise à mort en un coup, un combat dure désormais 3–4 tours — la tension vient de l'échange de coups qui s'installe (§1.8).
 
 Si la jauge n'a pas assez de réserve pour l'intensité demandée, l'action est **automatiquement dégradée** à l'intensité la plus haute que le joueur peut encore se permettre. Si même l'intensité `FAIBLE` est hors de portée, l'action échoue purement et simplement (épuisement, `roll_outcome` forcé à `ECHEC`, aucun coût prélevé puisqu'il n'y a plus rien à prélever).
 
@@ -124,47 +126,52 @@ Le LLM simule un jet de dé virtuel à trois issues :
 
 | Valeur | Signification |
 |---|---|
-| `REUSSITE` | Succès total : le joueur inflige ses dégâts sans subir de contrecoup |
-| `PARTIEL` | Succès mitigé : les deux camps sont touchés (dégâts infligés réduits) |
-| `ECHEC` | L'action échoue : l'adversaire prend l'initiative, le joueur n'inflige aucun dégât |
+| `REUSSITE` | Succès total : le joueur inflige ses dégâts pleins — mais l'ennemi, s'il tient encore debout, riposte quand même (réduite, §1.8) |
+| `PARTIEL` | Succès mitigé : les deux camps sont touchés (dégâts infligés réduits, riposte pleine) |
+| `ECHEC` | L'action échoue : l'adversaire prend l'initiative, le joueur n'inflige aucun dégât et subit la riposte pleine |
 
 ### 1.7 Forces et faiblesses cachées des ennemis
 
 Chaque ennemi du bestiaire a une **force** et une **faiblesse**, exprimées sur l'axe `ENDURANCE`/`MAGIE`. **Jamais transmises au LLM ni affichées au joueur** — elles ne se découvrent qu'en observant les écarts de dégâts au fil des combats (design intentionnel : partie de la magie du hasard/découverte du jeu).
 
-- Toucher la **faiblesse** d'un ennemi : dégâts ×1.7
-- Toucher la **force** d'un ennemi : dégâts ×0.5
+- Toucher la **faiblesse** d'un ennemi : dégâts ×1.5
+- Toucher la **force** d'un ennemi : dégâts ×0.65
+
+Ratios resserrés le 2026-07-13 (avant : ×1.7 / ×0.5) : maintenant que chaque tour de combat coûte des PV (§1.8), taper la force d'un ennemi doit rester une leçon (combat plus long, donc plus douloureux), pas une condamnation — les forces/faiblesses sont cachées par design.
 
 ### 1.8 Formule de dégâts et contre-attaque (calculées en Python, jamais par le LLM)
 
 **Dégâts infliges à l'ennemi** (uniquement `ATTACK` / `USE_ITEM`) : pourcentage aléatoire des PV max de l'ennemi selon l'intensité **effective** (après dégradation éventuelle), multiplié par le facteur force/faiblesse, multiplié par le facteur du jet (`REUSSITE` ×1.0, `PARTIEL` ×0.6, `ECHEC` ×0).
 
-**Contre-attaque de l'ennemi** : l'ennemi puise dans son endurance puis sa magie à chaque riposte (coût fixe de 12) ; plus il est fatigué (jauge basse), plus sa riposte faiblit — avec un plancher pour qu'il garde toujours un minimum de mordant. Cela crée un rythme naturel : un combat qui s'éternise use l'ennemi et devient plus facile, ce qui limite la lassitude d'un combat trop long.
+**Contre-attaque de l'ennemi — l'ennemi frappe à chaque tour** (équilibrage 2026-07-13 ; avant, il ne frappait QUE sur `PARTIEL`/`ECHEC`, ce qui vidait le combat de toute tension). Sa riposte tire dans la fourchette **`attack` propre à chaque fiche du bestiaire** (§1.9 — un boss frappe bien plus fort qu'un gobelin ; repli sur 8–18 si le champ manque, ex. session web entamée avant l'ajout). L'ennemi puise dans son endurance puis sa magie à chaque riposte (coût fixe de 12) ; plus il est fatigué (jauge basse), plus sa riposte faiblit — avec un plancher (×0.4) pour qu'il garde toujours un minimum de mordant. Un combat qui s'éternise use l'ennemi, mais chaque tour de plus coûte des PV : s'éterniser n'est plus gratuit.
 
 Résolution par catégorie (après application du coût en ressource) :
 
 | Catégorie | REUSSITE | PARTIEL | ECHEC |
 |---|---|---|---|
-| `ATTACK` / `USE_ITEM` | Dégâts pleins à l'ennemi, 0 subi | Dégâts réduits à l'ennemi + contre-attaque subie | 0 dégât infligé, contre-attaque pleine subie |
+| `ATTACK` / `USE_ITEM` | Dégâts pleins à l'ennemi ; **riposte réduite (×0.4) subie** — l'ennemi vacille sous le coup mais reste dangereux. Exception : si le coup abat l'ennemi, aucune riposte | Dégâts réduits à l'ennemi + riposte pleine subie | 0 dégât infligé, riposte pleine subie |
 | `USE_POTION` | Restaure 45 points de la jauge visée | Restaure 20 points | Potion gaspillée, 0 restauré |
+| | **Boire laisse une ouverture : riposte pleine subie dans les trois cas** — la potion devient un choix tactique (quand s'offrir ce répit ?), plus un tour gratuit | | |
 | `DEFEND` | Mitigation activée pour le tour suivant, 0 subi | Dégât subi réduit (moitié) | Dégât subi plein |
 | `FLEE` | Fuite réussie, 0 subi | Fuite réussie mais dégât subi réduit | Fuite échouée, dégât subi plein |
 | `TALK` | 0 subi | Dégât subi réduit (moitié) | Dégât subi plein |
-| `INVALID_ACTION` | Aucun dégât infligé ni coût, **mais contre-attaque pleine subie** dans tous les cas | | |
+| `INVALID_ACTION` | Aucun dégât infligé ni coût, **mais riposte pleine subie** dans tous les cas | | |
 
-La mitigation `DEFEND` (×0.5) s'applique en plus, sur les dégâts subis au tour suivant. Les PV ne descendent jamais sous 0.
+La mitigation `DEFEND` (×0.5) s'applique en plus, sur les dégâts subis au tour suivant — avec la riposte systématique, `DEFEND` gagne une vraie valeur tactique. Les PV ne descendent jamais sous 0. Le repos ne restaure **que** l'endurance et la magie (§1.1bis) : les PV perdus s'accumulent sur tout le scénario, chaque combat entame le capital.
 
-**Calibrage visé** (troll, 150 PV) : un coup `FORT` sur la faiblesse de l'ennemi avec `REUSSITE` peut le tuer en un coup (haut de la fourchette) ; un enchaînement d'actions `MOYEN` réussies le tue en ~3 coups ; une série de `ECHEC` malchanceux (sans gestion des ressources) peut mettre le joueur en danger de mort. Vérifié par simulation.
+**Calibrage visé** (vérifié par simulation Monte-Carlo, 20 000 combats par profil de joueur, jets 60 % RÉUSSITE / 25 % PARTIEL / 15 % ÉCHEC) : un joueur qui découvre la faiblesse et gère ses potions sort d'un combat contre le troll avec ~40 PV perdus (<2 % de morts) et du gardien du pont avec ~55 PV perdus (~7 %) ; le boss enchaîné après le bandit (voie de l'échec à l'énigme du pont) tue ~60 % des joueurs — c'est le boss évitable, prévenu trois fois. Marteler la force cachée d'un ennemi sans jamais boire de potion mène à l'épuisement puis à la mort (le cercle vicieux : plus de ressource → `ECHEC` forcés → ripostes pleines) — la sanction vient de l'absence d'adaptation, plus du mauvais choix d'élément seul. Plus de mise à mort en un coup (`FORT` + faiblesse plafonne à ~82 % des PV max).
 
 ### 1.9 Bestiaire
 
-| Ennemi | PV max | Endurance max | Magie max | Faiblesse (cachée) | Force (cachée) |
-|---|---|---|---|---|---|
-| Troll des cavernes | 150 | 80 | 20 | MAGIE | ENDURANCE |
-| Gobelin éclaireur | 60 | 50 | 10 | ENDURANCE | MAGIE |
-| Golem de pierre | 170 | 40 | 60 | MAGIE | ENDURANCE |
-| Bandit des trois chemins | 90 | 60 | 30 | MAGIE | ENDURANCE |
-| Gardien du pont | 200 | 90 | 40 | MAGIE | ENDURANCE |
+| Ennemi | PV max | Endurance max | Magie max | Attaque (`attack`) | Faiblesse (cachée) | Force (cachée) |
+|---|---|---|---|---|---|---|
+| Troll des cavernes | 150 | 80 | 20 | 18–28 | MAGIE | ENDURANCE |
+| Gobelin éclaireur | 60 | 50 | 10 | 9–15 | ENDURANCE | MAGIE |
+| Golem de pierre | 170 | 40 | 60 | 20–30 | MAGIE | ENDURANCE |
+| Bandit des trois chemins | 90 | 60 | 30 | 13–20 | MAGIE | ENDURANCE |
+| Gardien du pont | 200 | 90 | 40 | 24–36 | MAGIE | ENDURANCE |
+
+Le champ **`attack`** (fourchette min–max des dégâts d'une riposte, avant facteur de fatigue, §1.8) est ce qui différencie la menace réelle des ennemis : le joueur a 100 PV — un gobelin l'égratigne, le gardien du pont le broie. Introduit par l'équilibrage du 2026-07-13 (avant, tous les ennemis partageaient la même fourchette 8–18).
 
 Chaque ennemi possède également un champ **`personality`** — une description narrative de son caractère et de ses comportements en combat (réactions aux blessures, façon de s'exprimer ou non, posture face à la défaite). Ce champ est transmis au LLM lors de l'appel de narration (§1.11) pour que les gestes, sons et paroles de l'ennemi soient cohérents avec sa nature d'un tour à l'autre, sans jamais être cités mot pour mot.
 
@@ -624,3 +631,10 @@ Idempotence : si `gives_item` désigne un objet déjà possédé (ex : refouille
 - **Premier usage** : le gardien du pont (persona : voix rocailleuse et lente, digne, pèse chaque réponse comme on pèse une pierre, honore l'effort de réflexion).
 - **Vérifié** : 18 assertions stub sur la construction des prompts ; narrations réelles Groq 70B — sur « c'est le vent ! », le gardien confronte la proposition clause par clause (« le vent peut courir du matin au soir, mais il a des bouches… ») sans fuiter la solution ; anti-fuite vérifié sur toutes les sorties.
 
+### 2026-07-13 — Équilibrage des combats : la peur de perdre (§1.4, §1.6–1.9)
+- **Demande utilisateur** : créer de la tension — le joueur prenait trop peu de dégâts et n'avait jamais peur de perdre.
+- **Diagnostic** : l'ennemi ne frappait QUE sur `PARTIEL`/`ECHEC` (8–18 dégâts, fourchette unique pour tous les ennemis) — un joueur qui réussissait ses jets traversait les combats intact ; ~7 échecs consécutifs auraient été nécessaires pour mourir.
+- **L'ennemi frappe à chaque tour** : riposte réduite (×0.4) sur une attaque RÉUSSIE (il vacille mais reste dangereux), pleine sinon ; aucune riposte si le coup l'abat. Boire une potion laisse une ouverture (riposte pleine) — la potion devient tactique. Note d'histoire : la contre-attaque inconditionnelle avait été retirée le 2026-07-06 car un jet réussi qui coûtait des PV « cassait l'intuition » — c'était un problème de narration muette, résolu depuis : le `[RESULTAT MECANIQUE]` transmet désormais la sévérité des dégâts subis (`_blow_severity`, réutilisé côté joueur) et la narration met en scène la riposte.
+- **Dégâts par ennemi** : nouveau champ `attack` (min, max) au bestiaire (§1.9) — gobelin 9–15, bandit 13–20, troll 18–28, golem 20–30, gardien du pont 24–36 (le joueur a 100 PV). Repli 8–18 si le champ manque (session web entamée avant l'ajout).
+- **Recalibrage joueur** : fin du one-shot — MOYEN 0.25–0.40 → 0.20–0.32, FORT 0.40–0.65 → 0.35–0.55, faiblesse ×1.7 → ×1.5, force ×0.5 → ×0.65 (taper la force cachée doit rester une leçon, pas une condamnation). Un combat dure désormais 3–4 tours.
+- **Vérifié par simulation Monte-Carlo** (20 000 combats × 4 profils de joueur × 5 ennemis + enchaînements de scénario, sans LLM) : joueur avisé ~19 PV perdus contre le gobelin (0 % de morts), ~40 contre le troll (<2 %), ~55 contre le gardien (~7 %) ; enchaînement bandit → gardien (voie de l'échec à l'énigme) ~60 % de morts — boss évitable et prévenu ; profil « FORT en boucle sans potions » ~13 % de morts partout (le cercle vicieux de l'épuisement) ; schéma de classification et prompt combat relus — la narration reste pilotée par les faits, aucune contradiction.
