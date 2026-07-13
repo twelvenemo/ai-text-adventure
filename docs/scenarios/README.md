@@ -12,7 +12,7 @@ transitions, objets et embranchements.
 |---|---|---|---|
 | Les Cavernes Oubliées | [les_cavernes_oubliees.md](les_cavernes_oubliees.md) | 15 | Troll des cavernes |
 | L'Antre du Golem | [lantre_du_golem.md](lantre_du_golem.md) | 6 | Golem de pierre |
-| L'Embuscade du Pont | [lembuscade_du_pont.md](lembuscade_du_pont.md) | 4 | Bandit des trois chemins |
+| L'Embuscade du Pont | [lembuscade_du_pont.md](lembuscade_du_pont.md) | 7 | Gardien du pont (boss évitable) |
 | La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 5 | Gobelin éclaireur |
 
 Les règles générales du jeu (types de scène, formules, contrats LLM) restent dans

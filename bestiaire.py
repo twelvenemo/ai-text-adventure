@@ -50,6 +50,25 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    "gardien_du_pont": {
+        "name": "Gardien du pont",
+        "intro": (
+            "Le gardien du pont se dresse de toute sa hauteur, ogre ancien a la peau "
+            "grise comme la pierre, et fait trembler les planches sous son pas."
+        ),
+        "personality": (
+            "ancien et solennel — un ogre colossal qui parle lentement, d'une voix "
+            "rocailleuse, et respecte les regles de son epreuve plus que tout ; ne "
+            "combat ni par haine ni par faim mais par devoir, sans cruaute et sans "
+            "pitie ; salue les beaux coups d'un grognement approbateur et devient "
+            "silencieux et methodique quand il est serieusement blesse"
+        ),
+        "max_hp": 200,
+        "max_stamina": 90,
+        "max_magic": 40,
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
     "bandit_des_trois_chemins": {
         "name": "Bandit des trois chemins",
         "intro": "Un bandit surgit de derriere un rocher, lame courte au poing et sourire mauvais.",

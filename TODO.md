@@ -13,6 +13,7 @@
 
 ## Fait
 
+- [x] **L'épreuve du gardien : énigme à essais limités + boss évitable** (2026-07-13) — nouvelle mécanique `max_attempts` (compteur d'essais, issue réservée `ECHEC_FINAL`, hints de narration `no_match_hint`/`failure_hint`), nouvel ennemi Gardien du pont (200 PV, boss), `lembuscade_du_pont` remanié (4 → 7 scènes : énigme du torrent, boss évitable par la bonne réponse, deux épilogues). Correctif : images de mort manquantes tolérées. Testé : graphe, 20 assertions web, matching réel 10/10, narration du compte à rebours. Voir REGLES_JEU.md §1.13 et docs/scenarios/lembuscade_du_pont.md
 - [x] **Inventaire + scènes énigme déterministes** (2026-07-13) — nouveau type de scène `enigme` (solutions dans le code, LLM en matching sémantique + narration anti-fuite, deux appels), inventaire visible en temps réel (console + panneau web), `les_cavernes_oubliees` remanié : fouille du cadavre du gobelin → clé → serrure du coffre, avec boucle de retour si arrivé au coffre sans la clé. Testé : intégrité du graphe, 24 assertions web (provider factice), 11/11 en matching réel (Groq), anti-fuite vérifié. Voir REGLES_JEU.md §1.13
 
 - [x] **Committer et pousser les images de mort** (2026-07-11)

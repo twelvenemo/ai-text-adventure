@@ -70,6 +70,9 @@
             {% if last_turn.item_gained_name %}
                 <p class="result-line reward">+ Objet : {{ last_turn.item_gained_name }}</p>
             {% endif %}
+            {% if last_turn.attempts_left is not none and not last_turn.transition_outcome %}
+                <p class="result-line penalty">Essais restants : {{ last_turn.attempts_left }}</p>
+            {% endif %}
         {% elif last_turn.kind == "combat" %}
             <p class="narrative-text">{{ last_turn.result.narrative }}</p>
             <p>

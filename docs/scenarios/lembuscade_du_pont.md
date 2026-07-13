@@ -7,34 +7,53 @@
 
 | | |
 |---|---|
-| Scènes | 4 (1 narrative, 1 combat, 2 narrations) |
-| Ennemi | Bandit des trois chemins (90 PV, faiblesse cachée MAGIE) |
+| Scènes | 7 (1 narrative, 1 énigme, 2 combats, 3 narrations) |
+| Ennemis | Bandit des trois chemins (90 PV, intermédiaire), **Gardien du pont (200 PV, boss évitable)** |
 | Objets | aucun |
-| Particularités | Scénario court volontaire (« petite histoire »), **sans embranchement** — démontre qu'un scénario complet tient en 4 scènes |
+| Particularités | Première **énigme à essais limités** (`max_attempts: 3`, issue `ECHEC_FINAL`) ; le boss le plus puissant du jeu, mais **évitable** par la bonne réponse ; deux épilogues (sagesse / combat) |
 
 ## Schéma du graphe
 
 ```
-        ┌───────────────────┐
-        │ intro (narration) │
-        └─────────┬─────────┘
-                  ▼
-   ┌──────────────────────────┐
-   │ corde_fragile (jugement) │
-   │  +15 endurance / −10 PV  │
-   └────────────┬─────────────┘
-          toutes issues
-                  ▼
-      ┌────────────────────┐
-      │ embuscade (combat) │
-      └──────────┬─────────┘
-             victoire
-                  ▼
-      ┌──────────────────────┐
-      │ epilogue (narration) │
-      └──────────┬───────────┘
-                 ▼
-           VICTOIRE FINALE
+           ┌───────────────────┐
+           │ intro (narration) │
+           └─────────┬─────────┘
+                     ▼
+     ┌──────────────────────────┐
+     │ corde_fragile (jugement) │
+     │  +15 endurance / −10 PV  │
+     └────────────┬─────────────┘
+            toutes issues
+                     ▼
+         ┌────────────────────┐
+         │ embuscade (combat) │
+         │    Bandit, 90 PV   │
+         └──────────┬─────────┘
+                victoire
+                     ▼
+   ┌───────────────────────────────────────┐
+   │     epreuve_du_gardien (ÉNIGME)       │
+   │  « Sans jambes je cours… qui suis-je?»│
+   │        3 essais (max_attempts)        │
+   │  bonne_reponse → passage libre        │
+   │  defier        → combat               │
+   │  ECHEC_FINAL   → combat               │
+   └───────┬──────────────┬────────────────┘
+     bonne_reponse   defier / ECHEC_FINAL
+           │                │
+           │                ▼
+           │      ┌───────────────────────┐
+           │      │ gardien_combat (BOSS) │
+           │      │ Gardien du pont 200 PV│
+           │      └───────────┬───────────┘
+           │              victoire
+           ▼                  ▼
+┌────────────────────┐ ┌───────────────────┐
+│  epilogue_sagesse  │ │  epilogue_combat  │
+│    (narration)     │ │    (narration)    │
+└─────────┬──────────┘ └─────────┬─────────┘
+          ▼                      ▼
+              VICTOIRE FINALE
 ```
 
 Issues implicites (défaite sur PV ≤ 0, fuite en combat) : voir [README.md](README.md).
@@ -44,9 +63,52 @@ Issues implicites (défaite sur PV ≤ 0, fuite en combat) : voir [README.md](RE
 - **`intro`** (narration) : la route de la capitale passe par un vieux pont suspendu à
   la réputation douteuse.
 - **`corde_fragile`** (narrative, `jugement`, +15 endurance / −10 PV) : traverser le
-  pont usé demande de la technique, pas de la force. Aucun embranchement — toutes les
-  issues mènent à `embuscade`, seules les jauges varient.
-- **`embuscade`** (combat, `bandit_des_trois_chemins`) : 90 PV, force cachée ENDURANCE,
-  faiblesse cachée MAGIE. Personnalité : arrogant et calculateur, provoque verbalement,
-  peut feindre la faiblesse.
-- **`epilogue`** (narration) → `END_VICTORY` : la voie vers la capitale est libre.
+  pont usé demande de la technique. Pas d'embranchement, seules les jauges varient.
+- **`embuscade`** (combat, `bandit_des_trois_chemins`) : 90 PV, l'ennemi intermédiaire.
+  Sa victoire mène à l'épreuve du gardien.
+
+## L'épreuve du gardien (`epreuve_du_gardien`)
+
+Un ogre ancien barre la sortie du pont et pose une énigme :
+
+> « Sans jambes, je cours du matin au soir ; sans bouche, je murmure ; plus tu
+> t'approches de moi, plus fort tu m'entends. Qui suis-je ? Tu as trois chances. »
+
+**Réponse : le torrent / la rivière du ravin** — l'indice est dans le décor : le
+grondement du ravin est mentionné dès l'intro et dans le texte de la scène même.
+
+| Déclencheur | Action | Mène à |
+|---|---|---|
+| `bonne_reponse` | répondre la rivière / le torrent / le cours d'eau / le ruisseau / l'eau qui coule | `epilogue_sagesse` (aucun combat) |
+| `defier` | attaquer le gardien, refuser l'épreuve, forcer le passage | `gardien_combat` |
+| `ECHEC_FINAL` (issue réservée) | 3 tentatives ratées (`max_attempts: 3`) | `gardien_combat` |
+
+Comportement du compteur :
+
+- Toute tentative qui ne matche rien — mauvaise réponse, action hors sujet, **ou demande
+  d'indice** (le gardien est intraitable) — consomme un essai. « Essais restants : N »
+  est affiché, et la narration fait monter la pression (`no_match_hint`).
+- Au troisième échec, la narration décrit le gardien qui passe à l'attaque
+  (`failure_hint`) et la transition `ECHEC_FINAL` s'applique au « Continuer ».
+- `defier` n'est pas un échec : c'est un choix assumé, narré avec le respect solennel du
+  gardien (`outcome_hint`).
+
+## Le boss et les épilogues
+
+- **`gardien_combat`** (combat, `gardien_du_pont`) : **200 PV** (plus gros sac de PV du
+  jeu), endurance 90, magie 40, force cachée ENDURANCE, faiblesse cachée MAGIE.
+  Personnalité : ancien et solennel, combat par devoir, sans haine ni pitié ; salue les
+  beaux coups, devient silencieux et méthodique quand sérieusement blessé. Pas d'image
+  de mort (direction « peu d'images »).
+- **`epilogue_sagesse`** (narration) → `END_VICTORY` : le gardien s'incline (« rares
+  sont ceux qui écoutent le monde autour d'eux ») — la fin « maligne », sans embûche.
+- **`epilogue_combat`** (narration) → `END_VICTORY` : le colosse s'effondre, victoire
+  payée au prix fort.
+
+## Pistes d'évolution notées
+
+- Le combat contre le boss après 3 échecs commence avec les PV restants du combat
+  contre le bandit — pas de repos entre les deux. C'est voulu (le chemin « combat »
+  doit coûter cher), mais à surveiller en équilibrage.
+- Une récompense propre à la voie de la sagesse (objet, indice pour un autre scénario)
+  renforcerait le choix « répondre plutôt que combattre ».

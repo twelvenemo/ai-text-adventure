@@ -43,6 +43,16 @@ Types de scene (briques reutilisables, adressees par id) :
                 (rester bloque fait partie du jeu : la solution existe et se cherche).
                 Issues : les ids des declencheurs (les "transitions" sont indexees par
                 ces ids).
+                Champs optionnels de scene pour une enigme a essais limites :
+                - "max_attempts" : nombre de tentatives ratees autorisees. Une fois
+                  epuisees, l'issue devient ENIGME_ECHEC_FINAL (cle de transition
+                  reservee, a declarer dans "transitions") — permet une epreuve du type
+                  "trois essais, sinon le combat".
+                - "no_match_hint" : texte factuel pour la narration d'une tentative qui
+                  ne matche aucun declencheur (ex : la reaction du personnage qui a pose
+                  la question).
+                - "failure_hint" : texte factuel pour la narration de la DERNIERE
+                  tentative ratee (ce qui se passe ensuite, ex : le gardien attaque).
 
 "image" (reserve, toujours None pour l'instant) : emplacement prevu pour une future
 reference d'illustration par scene, quand la surcouche graphique sera ajoutee — avoir
@@ -68,6 +78,10 @@ changement de code n'est necessaire.
 END_VICTORY = "__victoire__"
 END_DEFEAT = "__defaite__"
 END_FLEE = "__fuite__"
+
+# Issue reservee des scenes "enigme" a essais limites (max_attempts) : jamais un id de
+# declencheur, toujours en MAJUSCULES pour s'en distinguer visuellement.
+ENIGME_ECHEC_FINAL = "ECHEC_FINAL"
 
 # Objets d'inventaire : id -> nom affichable. Seul le code ajoute/verifie des objets
 # (gives_item / requires_items des scenes "enigme") — jamais le LLM.
@@ -432,13 +446,95 @@ SCENARIOS = {
                 "type": "combat",
                 "enemy_key": "bandit_des_trois_chemins",
                 "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "epreuve_du_gardien", "flee": END_FLEE},
             },
-            "epilogue": {
+            "epreuve_du_gardien": {
+                "type": "enigme",
+                "text": (
+                    "Le bandit vaincu, vous atteignez enfin l'autre rive — mais une "
+                    "silhouette colossale barre la sortie du pont : un ogre ancien, a la "
+                    "peau grise comme la pierre, assis la depuis des ages. Sa voix "
+                    "rocailleuse couvre le grondement du ravin : 'Nul ne passe sans "
+                    "repondre a mon epreuve, voyageur. Ecoute bien : sans jambes, je "
+                    "cours du matin au soir ; sans bouche, je murmure ; plus tu "
+                    "t'approches de moi, plus fort tu m'entends. Qui suis-je ? Tu as "
+                    "trois chances.'"
+                ),
+                "image": None,
+                "max_attempts": 3,
+                "no_match_hint": (
+                    "La reponse est fausse. Le gardien secoue lentement sa tete massive "
+                    "et sa patience s'amenuise."
+                ),
+                "failure_hint": (
+                    "C'etait la derniere chance : le gardien se leve de toute sa "
+                    "hauteur, fait craquer ses poings et s'avance pour ecraser "
+                    "l'insolent."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "repondre a l'enigme : la riviere, le torrent, le cours "
+                            "d'eau, le ruisseau, le fleuve — l'eau qui coule (comme "
+                            "celle du ravin sous le pont)"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne reponse : le torrent qui gronde au fond du "
+                            "ravin, celui-la meme qu'on entend de plus en plus fort en "
+                            "traversant le pont. Le gardien hoche lentement la tete et "
+                            "s'ecarte pour liberer le passage."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer le gardien, refuser son epreuve ou tenter de "
+                            "forcer le passage sans repondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'epreuve : le gardien se leve sans "
+                            "colere, presque avec respect, et se met en garde pour le "
+                            "combat."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "gardien_combat",
+                    "ECHEC_FINAL": "gardien_combat",
+                },
+            },
+            "gardien_combat": {
+                "type": "combat",
+                "enemy_key": "gardien_du_pont",
+                "intro_override": (
+                    "Le gardien du pont s'avance, et chaque pas fait trembler les "
+                    "planches au-dessus du vide. L'ogre ancien ne montre ni haine ni "
+                    "plaisir : seulement le devoir de celui qui garde ce passage depuis "
+                    "des ages."
+                ),
+                "image": None,
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
                 "type": "narration",
                 "text": (
-                    "Le bandit gît vaincu pres des planches du pont. La voie vers la capitale "
-                    "est de nouveau libre, et vous pouvez enfin reprendre votre route."
+                    "Le gardien s'incline imperceptiblement tandis que vous passez : "
+                    "'Rares sont ceux qui ecoutent le monde autour d'eux, voyageur.' "
+                    "Derriere vous, le torrent gronde toujours au fond du ravin, et la "
+                    "route de la capitale s'ouvre enfin, sans autre embuche."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
+                "type": "narration",
+                "text": (
+                    "Le colosse s'effondre dans un fracas qui ebranle tout le pont, et "
+                    "le silence retombe sur le ravin. Vous enjambez le gardien dechu, "
+                    "les jambes tremblantes : la route de la capitale est ouverte, mais "
+                    "vous l'aurez payee au prix fort."
                 ),
                 "image": None,
                 "transitions": {"continue": END_VICTORY},

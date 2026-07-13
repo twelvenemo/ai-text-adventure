@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from bestiaire import BESTIARY, make_enemy
 from combat import resolve_action
 from llm_providers import get_provider
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS
+from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ENIGME_ECHEC_FINAL, ITEMS, SCENARIOS
 
 load_dotenv()
 
@@ -137,6 +137,29 @@ def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
     return summary
 
 
+def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: int) -> tuple:
+    """Resout une tentative d'enigme en tenant le compte des essais rates (champ de
+    scene "max_attempts", optionnel — sans lui, l'enigme se retente a l'infini).
+    Renvoie (summary, attempts) : le resume de resolve_puzzle enrichi pour la narration
+    (attempts_left, no_match_hint/failure_hint de la scene), avec transition_outcome
+    force a ENIGME_ECHEC_FINAL quand la derniere tentative est epuisee."""
+    summary = resolve_puzzle(player, scene, matched_id)
+    summary["attempts_left"] = None
+
+    if summary["status"] != "success":
+        attempts += 1
+        if summary["status"] == "no_match":
+            summary["no_match_hint"] = scene.get("no_match_hint")
+        max_attempts = scene.get("max_attempts")
+        if max_attempts:
+            summary["attempts_left"] = max(0, max_attempts - attempts)
+            if summary["attempts_left"] == 0:
+                summary["transition_outcome"] = ENIGME_ECHEC_FINAL
+                summary["failure_hint"] = scene.get("failure_hint")
+
+    return summary, attempts
+
+
 def build_puzzle_turn(scene: dict, action_text: str) -> str:
     """Message utilisateur pour l'appel de MATCHING d'enigme : situation, liste des
     declencheurs et action du joueur. Seul cet appel voit les declencheurs — jamais
@@ -173,10 +196,26 @@ def build_puzzle_context(summary: dict) -> str:
         lines.append("Ne revele pas ou trouver ce qui manque.")
     else:
         lines.append("Issue : l'action du joueur ne debloque pas la situation — ECHEC, sans consequence.")
+        if summary.get("no_match_hint"):
+            lines.append(f"Ce qui se passe : {summary['no_match_hint']}")
         lines.append(
             "Decris la tentative qui ne mene a rien. Ne revele JAMAIS ce qu'il faudrait "
             "faire a la place, aucun indice."
         )
+
+    # Essais limites (max_attempts) : informe la narration du compte a rebours, ou de
+    # ce qui se produit une fois la derniere tentative epuisee (failure_hint).
+    attempts_left = summary.get("attempts_left")
+    if attempts_left is not None:
+        if attempts_left > 0:
+            lines.append(
+                f"Il reste {attempts_left} tentative(s) au joueur — fais sentir que la "
+                "marge se reduit, sans reveler la solution."
+            )
+        else:
+            lines.append("Les essais du joueur sont epuises : c'etait la derniere tentative.")
+            if summary.get("failure_hint"):
+                lines.append(f"Ce qui se passe ensuite : {summary['failure_hint']}")
     return "\n".join(lines)
 
 
@@ -335,13 +374,16 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
 
 def run_enigme_scene(provider, player: dict, scene: dict) -> str:
     """Enigme deterministe : boucle jusqu'a ce que l'action du joueur matche un
-    declencheur dont les conditions d'inventaire sont remplies. Le LLM ne fait que le
-    matching semantique et la narration — les solutions vivent dans scenario.py.
-    Renvoie l'id du declencheur reussi (cle de transition) ou 'quit'."""
+    declencheur dont les conditions d'inventaire sont remplies — ou, si la scene limite
+    les essais (max_attempts), jusqu'a epuisement (issue ENIGME_ECHEC_FINAL). Le LLM ne
+    fait que le matching semantique et la narration — les solutions vivent dans
+    scenario.py. Renvoie la cle de transition (id de declencheur ou ECHEC_FINAL) ou
+    'quit'."""
     print(scene["text"])
     print(f"[Inventaire] {format_inventory(player)}\n")
 
     trigger_ids = [t["id"] for t in scene["triggers"]]
+    attempts = 0
     while True:
         action_text = input("> ").strip()
         if action_text.lower() in ("quit", "exit"):
@@ -356,7 +398,7 @@ def run_enigme_scene(provider, player: dict, scene: dict) -> str:
             print(f"[ERREUR classification] {exc}")
             continue
 
-        summary = resolve_puzzle(player, scene, matched)
+        summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
 
         narrative_messages = [
             {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
@@ -370,8 +412,10 @@ def run_enigme_scene(provider, player: dict, scene: dict) -> str:
         if summary["item_gained"]:
             print(f"(+ objet : {ITEMS[summary['item_gained']]})")
             print(f"[Inventaire] {format_inventory(player)}")
+        if summary["attempts_left"] is not None and not summary["transition_outcome"]:
+            print(f"[Essais restants : {summary['attempts_left']}]")
 
-        if summary["status"] == "success":
+        if summary["transition_outcome"]:
             print()
             return summary["transition_outcome"]
         print()

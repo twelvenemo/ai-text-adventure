@@ -24,6 +24,7 @@ from combat import resolve_action
 from llm_providers import get_provider, is_quota_error
 from main import (
     apply_narrative_outcome,
+    apply_puzzle_attempt,
     apply_rest,
     build_combat_turn,
     build_narrative_turn,
@@ -31,7 +32,6 @@ from main import (
     build_puzzle_turn,
     new_player,
     pick_enemy,
-    resolve_puzzle,
     resolve_transition,
 )
 from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS, scene_image_path
@@ -65,14 +65,18 @@ def friendly_error_message(exc: Exception) -> str:
     return f"Erreur inattendue : {exc}"
 
 
-def image_url(scenario_key: str, scene_id: str, scene: dict):
-    """URL de l'illustration de la scene, ou None si le fichier n'existe pas — les
-    nouvelles scenes n'ont plus vocation a etre toutes illustrees (direction "peu
-    d'images" : la narration porte la scene, le template n'affiche alors pas d'<img>)."""
-    rel = "images/" + scene_image_path(scenario_key, scene_id, scene)
+def static_url_if_exists(rel: str):
+    """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — les
+    nouvelles scenes (et les nouveaux ennemis) n'ont plus vocation a etre tous
+    illustres (direction "peu d'images" : la narration porte la scene, le template
+    n'affiche alors pas d'<img>)."""
     if not os.path.exists(os.path.join(app.static_folder, rel)):
         return None
     return url_for("static", filename=rel)
+
+
+def image_url(scenario_key: str, scene_id: str, scene: dict):
+    return static_url_if_exists("images/" + scene_image_path(scenario_key, scene_id, scene))
 
 
 def current_scenario_and_scene():
@@ -100,10 +104,13 @@ def scene_context() -> dict:
     img = image_url(scenario_key, scene_id, scene)
     if last_turn and last_turn.get("kind") == "combat":
         trigger = last_turn.get("transition_outcome")
+        death_img = None
         if trigger == "victory" and enemy:
-            img = url_for("static", filename=f"images/enemies/{enemy['key']}_mort.png")
+            death_img = static_url_if_exists(f"images/enemies/{enemy['key']}_mort.png")
         elif trigger == "defeat":
-            img = url_for("static", filename="images/hero_mort.png")
+            death_img = static_url_if_exists("images/hero_mort.png")
+        if death_img:
+            img = death_img
 
     return {
         "scenario_key": scenario_key,
@@ -130,6 +137,7 @@ def enter_scene(scene_id: str, scene: dict) -> None:
     session["enemy"] = None
     session["messages"] = []
     session["last_turn"] = None
+    session["puzzle_attempts"] = 0
 
     if scene["type"] == "rest":
         player = session["player"]
@@ -228,28 +236,32 @@ def play_post():
         else:
             trigger_ids = [t["id"] for t in scene["triggers"]]
             messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
+            attempts = session.get("puzzle_attempts", 0)
             summary = None
             try:
                 matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
-                summary = resolve_puzzle(player, scene, matched)
+                summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
                 narrative_messages = [
                     {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
                 ]
                 narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
             except Exception as exc:
-                # resolve_puzzle a pu ajouter un objet avant que la narration echoue :
-                # on le retire pour que la tentative rejouee reparte d'un etat propre.
+                # apply_puzzle_attempt a pu ajouter un objet avant que la narration
+                # echoue : on le retire pour que la tentative rejouee reparte d'un etat
+                # propre (le compteur d'essais, lui, n'est pas sauve dans ce cas).
                 if summary and summary["item_gained"]:
                     player["inventory"].remove(summary["item_gained"])
                 session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
                 return render_scene_fragment()
 
             session["player"] = player
+            session["puzzle_attempts"] = attempts
             session["last_turn"] = {
                 "kind": "enigme",
                 "narrative": narrative,
                 "status": summary["status"],
                 "item_gained_name": ITEMS.get(summary["item_gained"]) if summary["item_gained"] else None,
+                "attempts_left": summary["attempts_left"],
                 "transition_outcome": summary["transition_outcome"],
             }
             return render_scene_fragment()
