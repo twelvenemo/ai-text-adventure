@@ -1,16 +1,23 @@
 """
 Couche d'abstraction LLM pour le Maitre du Jeu.
 
-Chaque provider expose trois methodes :
+Chaque provider expose cinq methodes :
 
 - get_action_classification(messages)                                -> classification d'un tour de combat
 - get_action_narrative(messages, classification, resolution, enemy, player)  -> narration coherente avec le resultat mecanique
 - get_narrative_response(messages, resolution)                       -> resolution d'une scene narrative hors combat
+- get_puzzle_classification(messages, trigger_ids)                   -> matching semantique d'une scene enigme
+- get_puzzle_narrative(messages)                                     -> narration d'une tentative d'enigme
 
 La separation classification/narration garantit que la narration est toujours coherente avec
 le resultat mecanique calcule par le code (degats reels, mort de l'ennemi, fuite, defaite) :
 le LLM classifie d'abord l'action (sans rediger de narration), le code calcule les degats,
 puis le LLM genere la narration en connaissant l'issue exacte.
+
+Pour les enigmes, cette separation sert en plus de garde anti-fuite : seul l'appel de
+classification voit la liste des declencheurs (donc les solutions) ; l'appel de narration
+ne recoit que le resultat mecanique — la narration d'un echec ne peut structurellement
+pas reveler la solution.
 """
 
 import json
@@ -473,6 +480,177 @@ REGLES STRICTES (a respecter sans exception) :
 )
 
 
+# ─── Schemas et constantes — scenes enigme (matching deterministe) ──────────
+
+PUZZLE_NO_MATCH = "AUCUN"
+
+
+def build_puzzle_classification_schema(trigger_ids: list) -> dict:
+    """Schema construit dynamiquement par scene : l'enum ne contient que les ids des
+    declencheurs de la scene + AUCUN — le LLM ne peut structurellement rien repondre
+    d'autre qu'un declencheur existant ou l'absence de correspondance."""
+    return {
+        "type": "object",
+        "properties": {
+            "matched_trigger": {
+                "type": "string",
+                "enum": list(trigger_ids) + [PUZZLE_NO_MATCH],
+                "description": (
+                    "L'id du declencheur dont la description correspond semantiquement "
+                    "a l'action du joueur, ou AUCUN si aucune ne correspond."
+                ),
+            }
+        },
+        "required": ["matched_trigger"],
+    }
+
+
+PUZZLE_CLASSIFICATION_TOOL_NAME = "match_puzzle_trigger"
+PUZZLE_CLASSIFICATION_TOOL_DESCRIPTION = (
+    "Determine quel declencheur de la scene (liste [DECLENCHEURS] du message) correspond "
+    "semantiquement a l'action du joueur, ou AUCUN. Aucune narration ici : elle est "
+    "produite separement par generate_puzzle_narrative, apres resolution par le code."
+)
+
+# Regles de matching partagees entre tool-calling et JSON brut (Ollama).
+_PUZZLE_CLASSIFICATION_RULES = """2. Le message utilisateur contient trois blocs : [SITUATION] (la scene), [DECLENCHEURS]
+   (une liste "id : description de l'action canonique") et [ACTION DU JOUEUR].
+
+3. Reponds l'id du declencheur dont la description correspond SEMANTIQUEMENT a l'action
+   du joueur : peu importe la formulation exacte, les synonymes, le style ou le niveau de
+   detail — seul compte le sens. "Je glisse la lame sous le loquet" correspond a "forcer
+   le loquet avec un couteau".
+
+4. L'action du joueur doit ACCOMPLIR CONCRETEMENT ce que decrit le declencheur, avec le
+   moyen decrit. Une intention vague ("je cherche une solution"), une action seulement
+   voisine, une action qui evoque le declencheur sans le faire, ou une action qui emploie
+   un objet/moyen different de celui decrit = AUCUN.
+
+5. Si l'action ne correspond a aucun declencheur, reponds AUCUN — meme si elle est
+   astucieuse, creative ou credible. Tu ne juges JAMAIS la qualite d'une idee : les
+   solutions appartiennent au code du jeu, pas a toi. Une bonne idee qui n'est pas un
+   declencheur reste AUCUN.
+
+6. Ne verifie pas si le joueur possede les objets necessaires : cette verification est
+   faite par le code apres coup. Juge uniquement la correspondance de l'action."""
+
+PUZZLE_CLASSIFICATION_SYSTEM_PROMPT = (
+    """Tu es l'arbitre d'un jeu d'aventure textuel a enigmes deterministes. Ta seule tache :
+determiner si l'action du joueur correspond a l'un des declencheurs de la scene.
+
+REGLES STRICTES (a respecter sans exception) :
+
+1. Tu dois TOUJOURS repondre en appelant l'outil "match_puzzle_trigger". Tu ne dois jamais
+   produire de texte libre en dehors de cet appel d'outil.
+
+"""
+    + _PUZZLE_CLASSIFICATION_RULES
+    + "\n"
+)
+
+PUZZLE_CLASSIFICATION_SYSTEM_PROMPT_JSON_MODE = (
+    """Tu es l'arbitre d'un jeu d'aventure textuel a enigmes deterministes. Ta seule tache :
+determiner si l'action du joueur correspond a l'un des declencheurs de la scene.
+
+REGLES STRICTES (a respecter sans exception) :
+
+"""
+    + _JSON_MODE_RULE1
+    + _PUZZLE_CLASSIFICATION_RULES
+    + """
+
+FORMAT DE SORTIE ATTENDU (exactement cette cle, rien d'autre) :
+{"matched_trigger": "<id d'un declencheur de la liste, ou AUCUN>"}
+
+EXEMPLES (few-shot) :
+
+[DECLENCHEURS]
+- ouvrir_avec_cle : introduire ou tourner une cle dans la serrure du coffre
+- forcer : forcer ou briser le coffre par la violence
+[ACTION DU JOUEUR] J'essaie la petite cle trouvee sur le gobelin dans la serrure.
+Reponse attendue : {"matched_trigger": "ouvrir_avec_cle"}
+
+[DECLENCHEURS]
+- ouvrir_avec_cle : introduire ou tourner une cle dans la serrure du coffre
+- forcer : forcer ou briser le coffre par la violence
+[ACTION DU JOUEUR] Je recite une priere ancienne devant le coffre.
+Reponse attendue : {"matched_trigger": "AUCUN"}
+"""
+)
+
+PUZZLE_NARRATIVE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "narrative": {
+            "type": "string",
+            "description": (
+                "Texte immersif en francais (2 a 4 phrases) decrivant le resultat de la "
+                "tentative du joueur, strictement coherent avec le [RESULTAT MECANIQUE] "
+                "indique dans le message. En cas d'echec, ne revele jamais la solution."
+            ),
+        }
+    },
+    "required": ["narrative"],
+}
+
+PUZZLE_NARRATIVE_TOOL_NAME = "generate_puzzle_narrative"
+PUZZLE_NARRATIVE_TOOL_DESCRIPTION = (
+    "Genere la narration immersive d'une tentative face a une enigme, apres resolution "
+    "deterministe par le code. Strictement coherente avec le [RESULTAT MECANIQUE]."
+)
+
+# Regles de narration d'enigme partagees entre tool-calling et JSON brut (Ollama).
+_PUZZLE_NARRATIVE_RULES = """2. Le message utilisateur contient [SITUATION], [ACTION DU JOUEUR] et un bloc
+   [RESULTAT MECANIQUE] decrivant ce qui s'est reellement passe. Ta narration DOIT etre
+   strictement coherente avec ces faits : une tentative qui echoue echoue, une tentative
+   qui reussit reussit, rien d'autre.
+
+3. En cas d'ECHEC, ne revele JAMAIS la solution de l'enigme, ni aucun indice sur ce
+   qu'il faudrait faire, posseder ou chercher (sauf si le [RESULTAT MECANIQUE] te donne
+   explicitement un element a decrire). Decris seulement la tentative qui ne mene a rien,
+   sans commentaire moqueur ni encouragement appuye.
+
+4. Si le [RESULTAT MECANIQUE] indique qu'un objet est obtenu, mentionne clairement sa
+   decouverte dans la narration.
+
+5. Ne mentionne JAMAIS de chiffres de PV, d'endurance ou de magie, et ne cite pas les
+   libelles techniques (ECHEC, declencheur, inventaire...) — traduis tout en prose
+   immersive.
+
+6. "narrative" doit etre un texte en francais, 2 a 4 phrases, a la deuxieme personne
+   ("vous")."""
+
+PUZZLE_NARRATIVE_SYSTEM_PROMPT = (
+    """Tu es le Maitre du Jeu (Game Master) d'un jeu d'aventure textuel, dans une scene
+d'enigme dont la resolution est calculee par le code du jeu.
+
+REGLES STRICTES (a respecter sans exception) :
+
+1. Tu dois TOUJOURS repondre en appelant l'outil "generate_puzzle_narrative". Tu ne dois
+   jamais produire de texte libre en dehors de cet appel d'outil.
+
+"""
+    + _PUZZLE_NARRATIVE_RULES
+    + "\n"
+)
+
+PUZZLE_NARRATIVE_SYSTEM_PROMPT_JSON_MODE = (
+    """Tu es le Maitre du Jeu (Game Master) d'un jeu d'aventure textuel, dans une scene
+d'enigme dont la resolution est calculee par le code du jeu.
+
+REGLES STRICTES (a respecter sans exception) :
+
+"""
+    + _JSON_MODE_RULE1
+    + _PUZZLE_NARRATIVE_RULES
+    + """
+
+FORMAT DE SORTIE ATTENDU :
+{"narrative": "..."}
+"""
+)
+
+
 # ─── Abstraction LLMProvider ──────────────────────────────────────────────────
 
 class LLMProvider(ABC):
@@ -497,6 +675,20 @@ class LLMProvider(ABC):
         messages : liste de {"role": "user"|"assistant", "content": str}.
         resolution="chance" (aleatoire) ou "jugement" (deterministe).
         Retourne : {narrative, roll_outcome}."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        """Matching semantique d'une scene enigme : quel declencheur (parmi trigger_ids)
+        l'action du joueur accomplit-elle ? Seul cet appel voit les declencheurs.
+        Retourne : {matched_trigger} (un id de trigger_ids, ou AUCUN)."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        """Narration d'une tentative d'enigme, informee du [RESULTAT MECANIQUE] deja
+        present dans le message — sans jamais voir les declencheurs (anti-fuite).
+        Retourne : {narrative}."""
         raise NotImplementedError
 
 
@@ -543,6 +735,19 @@ class AnthropicProvider(LLMProvider):
         )
         return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
 
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_CLASSIFICATION_SYSTEM_PROMPT,
+            PUZZLE_CLASSIFICATION_TOOL_NAME, PUZZLE_CLASSIFICATION_TOOL_DESCRIPTION,
+            build_puzzle_classification_schema(trigger_ids),
+        )
+
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
+        )
+
 
 class OpenAIProvider(LLMProvider):
     def __init__(self, model: str = None):
@@ -586,6 +791,19 @@ class OpenAIProvider(LLMProvider):
             NARRATIVE_SYSTEM_PROMPT_JUGEMENT if resolution == "jugement" else NARRATIVE_SYSTEM_PROMPT_CHANCE
         )
         return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
+
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_CLASSIFICATION_SYSTEM_PROMPT,
+            PUZZLE_CLASSIFICATION_TOOL_NAME, PUZZLE_CLASSIFICATION_TOOL_DESCRIPTION,
+            build_puzzle_classification_schema(trigger_ids),
+        )
+
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
+        )
 
 
 class GroqProvider(OpenAIProvider):
@@ -655,6 +873,18 @@ class OllamaProvider(OpenAIProvider):
         )
         return self._call_json_mode(messages, system_prompt)
 
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        # Pas de schema force en mode JSON : un petit modele local peut halluciner un id
+        # inexistant — rabattu sur AUCUN (resolve_puzzle le traiterait de toute facon
+        # comme un no_match, mais autant garder un contrat de sortie propre).
+        result = self._call_json_mode(messages, PUZZLE_CLASSIFICATION_SYSTEM_PROMPT_JSON_MODE)
+        if result.get("matched_trigger") not in list(trigger_ids) + [PUZZLE_NO_MATCH]:
+            return {"matched_trigger": PUZZLE_NO_MATCH}
+        return result
+
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        return self._call_json_mode(messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT_JSON_MODE)
+
 
 class GeminiProvider(LLMProvider):
     def __init__(self, model: str = None):
@@ -716,6 +946,19 @@ class GeminiProvider(LLMProvider):
         )
         return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
 
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_CLASSIFICATION_SYSTEM_PROMPT,
+            PUZZLE_CLASSIFICATION_TOOL_NAME, PUZZLE_CLASSIFICATION_TOOL_DESCRIPTION,
+            build_puzzle_classification_schema(trigger_ids),
+        )
+
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        return self._call_tool(
+            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
+        )
+
 
 # ─── Detection d'erreurs de quota ─────────────────────────────────────────────
 
@@ -761,6 +1004,12 @@ class FallbackProvider(LLMProvider):
 
     def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
         return self._try_in_order(lambda p: p.get_narrative_response(messages, resolution=resolution))
+
+    def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
+        return self._try_in_order(lambda p: p.get_puzzle_classification(messages, trigger_ids))
+
+    def get_puzzle_narrative(self, messages: list) -> dict:
+        return self._try_in_order(lambda p: p.get_puzzle_narrative(messages))
 
 
 # ─── Factory ──────────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 {% set awaiting_continue = (scene.type in ["narration", "rest"])
     or (last_turn and last_turn.kind == "narrative")
+    or (last_turn and last_turn.kind == "enigme" and last_turn.transition_outcome)
     or (last_turn and last_turn.kind == "combat" and last_turn.transition_outcome) %}
 
 <div class="top-bar">
@@ -9,7 +10,7 @@
     </form>
 </div>
 
-<img class="scene-image" src="{{ image }}" alt="{{ scene_id }}">
+{% if image %}<img class="scene-image" src="{{ image }}" alt="{{ scene_id }}">{% endif %}
 
 <div class="panel gauges-panel">
     <div class="gauges">
@@ -26,6 +27,11 @@
             <div class="gauge-bar"><div class="gauge-fill magic" style="width: {{ (player.magic / player.max_magic * 100)|round|int }}%"></div></div>
         </div>
     </div>
+</div>
+
+<div class="panel inventory-panel">
+    <span class="inventory-label">Inventaire :</span>
+    {% if inventory_names %}{{ inventory_names|join(', ') }}{% else %}<span class="inventory-empty">(vide)</span>{% endif %}
 </div>
 
 {% if enemy %}
@@ -58,6 +64,11 @@
             {% endif %}
             {% if last_turn.penalty_applied %}
                 <p class="result-line penalty">-{{ last_turn.penalty_applied }} PV</p>
+            {% endif %}
+        {% elif last_turn.kind == "enigme" %}
+            <p class="narrative-text">{{ last_turn.narrative }}</p>
+            {% if last_turn.item_gained_name %}
+                <p class="result-line reward">+ Objet : {{ last_turn.item_gained_name }}</p>
             {% endif %}
         {% elif last_turn.kind == "combat" %}
             <p class="narrative-text">{{ last_turn.result.narrative }}</p>

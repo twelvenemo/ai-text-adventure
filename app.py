@@ -27,11 +27,14 @@ from main import (
     apply_rest,
     build_combat_turn,
     build_narrative_turn,
+    build_puzzle_narrative_turn,
+    build_puzzle_turn,
     new_player,
     pick_enemy,
+    resolve_puzzle,
     resolve_transition,
 )
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, SCENARIOS, scene_image_path
+from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS, scene_image_path
 
 load_dotenv()
 
@@ -62,8 +65,14 @@ def friendly_error_message(exc: Exception) -> str:
     return f"Erreur inattendue : {exc}"
 
 
-def image_url(scenario_key: str, scene_id: str, scene: dict) -> str:
-    return url_for("static", filename="images/" + scene_image_path(scenario_key, scene_id, scene))
+def image_url(scenario_key: str, scene_id: str, scene: dict):
+    """URL de l'illustration de la scene, ou None si le fichier n'existe pas — les
+    nouvelles scenes n'ont plus vocation a etre toutes illustrees (direction "peu
+    d'images" : la narration porte la scene, le template n'affiche alors pas d'<img>)."""
+    rel = "images/" + scene_image_path(scenario_key, scene_id, scene)
+    if not os.path.exists(os.path.join(app.static_folder, rel)):
+        return None
+    return url_for("static", filename=rel)
 
 
 def current_scenario_and_scene():
@@ -105,6 +114,7 @@ def scene_context() -> dict:
         "enemy": enemy,
         "intro_text": intro_text,
         "last_turn": last_turn,
+        "inventory_names": [ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
     }
 
 
@@ -209,6 +219,38 @@ def play_post():
                 "reward_applied": summary["reward_applied"],
                 "penalty_applied": summary["penalty_applied"],
                 "transition_outcome": "defeat" if player["hp"] <= 0 else outcome_raw,
+            }
+            return render_scene_fragment()
+
+    elif scene_type == "enigme":
+        if pending and pending.get("kind") == "enigme" and pending.get("transition_outcome"):
+            outcome = pending["transition_outcome"]
+        else:
+            trigger_ids = [t["id"] for t in scene["triggers"]]
+            messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
+            summary = None
+            try:
+                matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
+                summary = resolve_puzzle(player, scene, matched)
+                narrative_messages = [
+                    {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
+                ]
+                narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
+            except Exception as exc:
+                # resolve_puzzle a pu ajouter un objet avant que la narration echoue :
+                # on le retire pour que la tentative rejouee reparte d'un etat propre.
+                if summary and summary["item_gained"]:
+                    player["inventory"].remove(summary["item_gained"])
+                session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
+                return render_scene_fragment()
+
+            session["player"] = player
+            session["last_turn"] = {
+                "kind": "enigme",
+                "narrative": narrative,
+                "status": summary["status"],
+                "item_gained_name": ITEMS.get(summary["item_gained"]) if summary["item_gained"] else None,
+                "transition_outcome": summary["transition_outcome"],
             }
             return render_scene_fragment()
 

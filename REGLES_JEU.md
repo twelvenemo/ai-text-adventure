@@ -26,7 +26,7 @@ SCENARIOS = {
         "start": "<id de la scene de depart>",
         "scenes": {
             "<id>": {
-                "type": "combat" | "narrative" | "rest",
+                "type": "narration" | "combat" | "narrative" | "enigme" | "rest",
                 ...             # champs specifiques au type
                 "image": None,  # reserve pour une future illustration par scene
                 "transitions": {"<issue>": "<id de la scene suivante ou fin>"},
@@ -37,13 +37,14 @@ SCENARIOS = {
 }
 ```
 
-Quatre types de scène, chacun une brique réutilisable et combinable sans écrire de nouveau code :
+Cinq types de scène, chacun une brique réutilisable et combinable sans écrire de nouveau code :
 
 | Type | Rôle | Appel LLM | Issues possibles |
 |---|---|---|---|
 | `narration` | Pur moment narratif (ouverture, transition, épilogue) — donne un vrai début et une vraie fin à chaque scénario | Non — affiche le texte, attend une touche | `continue` |
 | `combat` | Affrontement contre un ennemi du bestiaire (`enemy_key` optionnelle, sinon tirage aléatoire ; `intro_override` optionnel pour rejouer le même ennemi avec un texte d'intro différent, ex : une embuscade) | Oui — `get_game_response` (boucle multi-tours) | `victory`, `flee` (`defeat` implicite, voir plus bas) |
 | `narrative` | Obstacle/énigme/dialogue hors combat, tentative **unique** | Oui — `get_narrative_response` | `REUSSITE`, `PARTIEL`, `ECHEC` (`defeat` implicite si la pénalité vide les PV) |
+| `enigme` | Énigme **déterministe à déclencheurs** : les solutions vivent dans le code, le LLM ne fait que du matching sémantique + la narration ; le joueur **retente en boucle** tant qu'aucun déclencheur valide ne matche (voir §1.13) | Oui — deux appels (`get_puzzle_classification` puis `get_puzzle_narrative`) | l'id du déclencheur réussi (les `transitions` de la scène sont indexées par ces ids) |
 | `rest` | Restauration d'endurance/magie | Non — déterministe | `continue` |
 
 `narration` existe spécifiquement pour poser le contexte (scène `intro`) et clore l'histoire (scène `epilogue`) **sans payer le coût d'un appel LLM** là où il n'apporte rien (pas de décision du joueur à juger) — cohérent avec l'objectif de rythme rapide déjà établi (§1.8).
@@ -181,7 +182,7 @@ Chaque scénario a un début (`narration`), un déroulé avec au moins un embran
 
 | Scénario | Chemin | Embranchement | Ennemi final |
 |---|---|---|---|
-| `les_cavernes_oubliees` | intro → éboulement → Gobelin → repos → corridor piégé → coffre scellé → **Troll** → épilogue | `eboulement` : REUSSITE/PARTIEL → `gobelin` direct (le gobelin surgit du passage tout juste dégagé, `intro_override` ancré au même lieu que l'éboulement) ; ECHEC → `chemin_parallele` (narration) → `gobelin_embuscade` (même ennemi, arrivée surprise par un passage détourné). `corridor_piege` : pénalité relevée à 80 PV (déclenchement du piège potentiellement mortel, notamment cumulé aux dégâts déjà subis) — toutes issues mènent tout de même à `coffre`, la mort étant gérée par le fallback `END_DEFEAT` sur PV ≤ 0 (§1.1bis), pas par une transition dédiée. `coffre` : texte narratif enrichi laissant entrevoir une arme aux symboles arcaniques dans le coffre (indice narratif, aucune mécanique nouvelle — s'appuie sur la faiblesse MAGIE déjà cachée du troll) ; REUSSITE/PARTIEL → combat normal ; ECHEC → `troll_embuscade` (le troll est réveillé en sursaut, combat plus dur d'entrée) | Troll des cavernes |
+| `les_cavernes_oubliees` | intro → éboulement → Gobelin → **fouille de la dépouille** → repos → corridor piégé → **coffre scellé (énigme à clé)** → **Troll** → épilogue | `eboulement` : REUSSITE/PARTIEL → `gobelin` direct (le gobelin surgit du passage tout juste dégagé, `intro_override` ancré au même lieu que l'éboulement) ; ECHEC → `chemin_parallele` (narration) → `gobelin_embuscade` (même ennemi, arrivée surprise par un passage détourné). Les deux combats mènent (victoire) à `cadavre_gobelin` (énigme, §1.13) : fouiller la dépouille donne la **petite clé rouillée** ; poursuivre sans fouiller ne la donne pas. `corridor_piege` : pénalité 80 PV (piège potentiellement mortel) — toutes issues mènent à `coffre`, la mort étant gérée par le fallback `END_DEFEAT` sur PV ≤ 0 (§1.1bis). `coffre` (énigme) : trois déclencheurs — ouvrir la serrure avec la clé (requiert `cle_rouillee`, donne l'arme arcanique) → `troll` ; forcer/briser le coffre ou la rune → `troll_embuscade` (le vacarme réveille le troll) ; rebrousser chemin → `retour_cadavre` (narration) → `cadavre_gobelin_retour` (seconde instance de la fouille, mêmes déclencheurs mais transitions vers `retour_coffre` → `coffre`) — le joueur arrivé au coffre sans la clé peut donc revenir la chercher | Troll des cavernes |
 | `lantre_du_golem` | intro → couloir effondré → porte scellée → **Golem** → épilogue | `porte` : REUSSITE/PARTIEL → combat normal ; ECHEC → `golem_embuscade` (le mécanisme forcé réveille le golem, PV déjà entamés) | Golem de pierre |
 | `lembuscade_du_pont` | intro → pont fragile → **Bandit** → épilogue | Scénario court ("petite histoire"), sans embranchement — sert de démonstration qu'un scénario complet peut tenir en 4 scènes | Bandit des trois chemins |
 | `la_ruse_du_gobelin` | intro → piste forestière → **Gobelin voleur** → épilogue | `piste_forestiere` : REUSSITE/PARTIEL → `confrontation` (face à face) ; ECHEC → `confrontation_surprise` (le gobelin attaque le premier) | Gobelin éclaireur |
@@ -240,11 +241,29 @@ Ces données permettent au LLM de calibrer l'intensité dramatique (une égratig
 }
 ```
 
+**Énigme — appel 1 : matching** (`match_puzzle_trigger`, scènes `enigme`) — le schéma est construit **dynamiquement** à partir des déclencheurs de la scène (l'enum ne contient que les ids existants + `AUCUN`, le LLM ne peut structurellement rien répondre d'autre) :
+
+```json
+{
+  "matched_trigger": "<id d'un declencheur de la scene> | AUCUN"
+}
+```
+
+Seul cet appel voit la liste des déclencheurs (`[DECLENCHEURS]` dans le message utilisateur). Le code applique ensuite `resolve_puzzle()` : vérification des objets requis, ajout d'objet à l'inventaire, décision `success` / `missing_item` / `no_match`.
+
+**Énigme — appel 2 : narration** (`generate_puzzle_narrative`) — reçoit `[SITUATION]`, `[ACTION DU JOUEUR]` et le `[RESULTAT MECANIQUE]` calculé, mais **jamais la liste des déclencheurs** — la solution ne peut donc pas fuir dans la narration (principe anti-fuite, §1.13) :
+
+```json
+{
+  "narrative": "texte immersif en francais, 2-4 phrases, coherent avec le resultat mecanique, sans jamais reveler la solution en cas d'echec"
+}
+```
+
 Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les forces/faiblesses de l'ennemi ne sont jamais envoyées au LLM (ni dans le prompt système, ni dans l'état de tour, ni dans le contexte mécanique injecté).
 
 ### 1.12 Architecture technique
 
-- `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`, `GroqProvider`, `OllamaProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans `_call_tool()`, utilisée par trois méthodes publiques : `get_action_classification()` (appel 1 combat, sans narration), `get_action_narrative()` (appel 2 combat, narration informée du résultat mécanique via `_inject_resolution_context`) et `get_narrative_response()` (scènes narratives hors combat). `build_resolution_context()` construit le texte mécanique injecté dans le message avant l'appel de narration, sans modifier l'historique de conversation.
+- `llm_providers.py` : couche d'abstraction (`LLMProvider` ABC), un provider par fournisseur (`AnthropicProvider`, `OpenAIProvider`, `GeminiProvider`, `GroqProvider`, `OllamaProvider`). Chaque provider factorise l'appel d'outil/function-calling forcé dans `_call_tool()`, utilisée par cinq méthodes publiques : `get_action_classification()` (appel 1 combat, sans narration), `get_action_narrative()` (appel 2 combat, narration informée du résultat mécanique via `_inject_resolution_context`), `get_narrative_response()` (scènes narratives hors combat), `get_puzzle_classification()` (appel 1 énigme, matching sémantique sur schéma dynamique) et `get_puzzle_narrative()` (appel 2 énigme, narration informée du résultat). `build_resolution_context()` construit le texte mécanique injecté dans le message avant l'appel de narration, sans modifier l'historique de conversation.
 - `bestiaire.py` : fiches des ennemis (stats + force/faiblesse cachées + personnalité narrative) et fabrique `make_enemy()` — inclut les champs `key` (pour l'image de mort) et `personality` (transmis à `build_resolution_context()` pour guider la narration) dans l'instance.
 - `combat.py` : moteur de résolution déterministe (`resolve_action()`) — dégâts, coût en ressource, dégradation d'intensité, contre-attaque, potions, déclencheurs de fin.
 - `scenario.py` : scénarios (`SCENARIOS`), graphes de scènes `combat` / `narrative` / `rest` adressées par id, chacune avec ses `transitions` par issue ; expose aussi `END_VICTORY`/`END_DEFEAT`/`END_FLEE`. Ajouter un scénario ou un embranchement ne nécessite aucun changement de code.
@@ -252,6 +271,47 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
 - `app.py` : interface **web** (Flask) — même moteur de jeu que la console, aucune logique de résolution dupliquée. Voir §1.14.
 - Sélection du provider via `LLM_PROVIDER` dans `.env` (`anthropic` / `openai` / `gemini`).
 - `.env` (clés API réelles + `FLASK_SECRET_KEY`, jamais commité) / `.gitignore` (exclut `.env`, `__pycache__/`, environnements virtuels).
+
+### 1.13 Inventaire et scènes « énigme » déterministes
+
+**Philosophie.** Nouvelle direction de conception (2026-07-13) : mettre le scénario au centre, réduire la place des images, et introduire de vraies énigmes. Le principe retenu résout la tension entre « l'IA jauge librement la crédibilité » (jeu mou, non rejouable) et « déterminisme pur à l'ancienne » (problème du *guess the verb*) : **la solution vit dans le code, le LLM sert d'interface en langage naturel**. Il ne juge jamais si une idée « mérite » de fonctionner — il détermine seulement si l'action du joueur correspond sémantiquement à un déclencheur défini par le scénario, puis romance le résultat calculé par le code. On peut rester bloqué longtemps sur une énigme : c'est voulu, la solution existe et se cherche.
+
+**Inventaire.** Le joueur possède une liste d'objets (`player["inventory"]`, liste d'ids), visible en permanence (console : ligne `[Inventaire]` sur les scènes énigme et à chaque gain ; web : panneau dédié sous les jauges, mis à jour en temps réel). Les objets sont définis dans `scenario.ITEMS` (`id → nom affichable`). Seul le code ajoute ou vérifie des objets — le LLM ne peut ni en inventer, ni en consommer.
+
+**Structure d'une scène `enigme`.** La scène porte une liste de `triggers` ; ses `transitions` sont indexées par les ids de déclencheurs :
+
+```python
+{
+    "type": "enigme",
+    "text": "...",                      # situation affichée au joueur
+    "triggers": [
+        {
+            "id": "ouvrir_avec_cle",     # cle de transition si le declencheur reussit
+            "match": "introduire ou tourner une cle dans la serrure",  # solution canonique (matching semantique)
+            "requires_items": ["cle_rouillee"],   # optionnel : objets requis (verifies par le code)
+            "gives_item": "arme_arcanique",       # optionnel : objet ajoute a l'inventaire
+            "outcome_hint": "...",                # factuel, pour la narration de reussite
+            "missing_hint": "...",                # factuel, pour la narration "bonne approche mais objet manquant"
+        },
+        ...
+    ],
+    "transitions": {"ouvrir_avec_cle": "troll", ...},
+}
+```
+
+**Résolution d'une tentative** (`resolve_puzzle()`, `main.py`, fonction pure partagée console/web) :
+
+| Cas | Condition | Effet |
+|---|---|---|
+| `success` | déclencheur matché **et** `requires_items` satisfaits | applique `gives_item` éventuel, transition = id du déclencheur |
+| `missing_item` | déclencheur matché mais objet requis absent | échec, on reste sur la scène (le joueur retente) |
+| `no_match` | aucun déclencheur matché (`AUCUN`) | échec sans conséquence, on reste sur la scène |
+
+Idempotence : si `gives_item` désigne un objet déjà possédé (ex : refouiller le cadavre au retour), la tentative réussit quand même mais la narration décrit qu'il n'y a plus rien à prendre (`already_looted`).
+
+**Principe anti-fuite.** Pour matcher, le LLM doit connaître les solutions — elles ne sont donc transmises **qu'à l'appel de classification** (bloc `[DECLENCHEURS]`). L'appel de narration ne reçoit que la situation, l'action du joueur et le résultat mécanique (avec les textes factuels `outcome_hint`/`missing_hint` préparés par le scénario) : la narration d'un échec ne peut structurellement pas révéler la solution. Même patron deux appels que le combat (§1.11).
+
+**Échecs sans coût, blocage assumé.** Une tentative ratée d'énigme ne coûte ni PV ni ressource (contrairement aux scènes `narrative`) : la friction vient de la recherche de la bonne action, pas d'une usure. Des indices gradués selon un compteur de tentatives sont envisagés mais hors périmètre à ce stade.
 
 ### 1.14 Interface web (Flask) — menu de scénario et affichage par scène
 
@@ -283,10 +343,11 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
 
 ### 1.15 Simplifications connues (non demandées à ce stade)
 
-- Les potions sont utilisables sans limite de quantité (pas d'inventaire).
-- Pas de retour en arrière possible dans le graphe (on ne revisite jamais une scène déjà quittée).
-- L'endurance/magie de l'ennemi ne sont jamais affichées, même en fin de partie.
-- Une scène narrative ne permet qu'une seule tentative (pas de boucle de dialogue multi-tours).
+- Les potions sont utilisables sans limite de quantité (elles ne passent pas par l'inventaire).
+- Les objets de l'inventaire (§1.13) ne sont pas encore exploités en combat (le LLM de combat ne connaît pas l'inventaire) ; l'arme arcanique du coffre reste un indice narratif, pas un bonus codé.
+- Pas de retour en arrière **libre** dans le graphe — un retour se construit explicitement avec des scènes dédiées (ex : `retour_cadavre`/`cadavre_gobelin_retour`/`retour_coffre` dans `les_cavernes_oubliees`).
+- Une scène narrative ne permet qu'une seule tentative (les scènes `enigme`, elles, bouclent jusqu'à un déclencheur réussi).
+- Pas encore d'indices gradués sur les énigmes (compteur de tentatives envisagé, §1.13).
 - Session web stockée dans un cookie signé (pas de stockage serveur) — suffisant pour un prototype local, mais une conversation de combat très longue pourrait approcher la limite de taille d'un cookie ; à surveiller si les scénarios s'allongent encore.
 - Pas de vraie authentification/multi-joueur sur l'interface web — une session = une partie, prévu pour un usage local mono-utilisateur.
 
@@ -523,3 +584,12 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
 - **`image_prompts.md` réécrit pour `les_cavernes_oubliees`** : introduction de quatre **descripteurs récurrents** (joueur, gobelin, troll, environnement grotte), repris mot pour mot dans les 11 prompts du scénario pour une cohérence visuelle stricte d'une image à l'autre (même personnage, mêmes ennemis, même style de grotte). Le prompt de la scène `gobelin` décrit désormais explicitement le même lieu que celui de `eboulement` (passage de rockslide fraîchement dégagé, gravats encore visibles) au lieu d'ombres de grotte génériques — cohérent avec le point (1). Le prompt de `corridor_piege` insiste sur des ossements et armes brisées près des dalles suspectes pour rendre le danger plus lisible visuellement. Le prompt de `coffre` montre le couvercle entrouvert laissant deviner l'arme runique lumineuse, cohérent avec le point (3).
 - Vérifié : `python3 -m py_compile scenario.py` sans erreur ; script ad hoc de vérification d'intégrité du graphe (toutes les transitions de `les_cavernes_oubliees` pointent vers un id de scène existant ou une fin `END_*` valide) — aucune régression sur les 11 scènes.
 - **Non fait à ce stade** : pas de régénération des placeholders (`generate_placeholders.py` ne touche de toute façon jamais un fichier déjà présent par défaut, voir l'incident du 2026-07-08) — les nouveaux prompts sont prêts pour une génération manuelle par l'utilisateur mais aucune image n'a été régénérée automatiquement.
+
+### 2026-07-13 — Nouvelle direction « scénario d'abord » : inventaire + scènes énigme déterministes (§1.13)
+- **Décision de conception (discussion avec l'utilisateur)** : recentrer le jeu sur le scénario, réduire la place des images au profit de l'imagination, introduire un inventaire visible en temps réel et de vraies énigmes. Tension identifiée entre « l'IA jauge la crédibilité » (jeu mou, résultats non reproductibles) et « déterminisme pur » (problème du *guess the verb* des vieux jeux textuels). Résolution retenue : **le code détient les solutions, le LLM fait du matching sémantique** — il ne juge jamais la crédibilité d'une idée, seulement sa correspondance avec un déclencheur du scénario, puis romance le résultat calculé. Rester bloqué sur une énigme est un comportement voulu.
+- **Nouveau type de scène `enigme`** (§1.13) : liste de `triggers` (solution canonique `match`, `requires_items`, `gives_item`, `outcome_hint`/`missing_hint`), transitions indexées par id de déclencheur, boucle tant qu'aucun déclencheur valide ne matche. Résolution pure `resolve_puzzle()` dans `main.py`, partagée console/web comme les autres fonctions du moteur.
+- **Inventaire** : `player["inventory"]` (ids d'objets, noms dans `scenario.ITEMS`), affiché en permanence (panneau web sous les jauges, ligne console). Seul le code y touche.
+- **Deux appels LLM par tentative** (même patron que le combat, §1.11) : `get_puzzle_classification()` (schéma **dynamique** — l'enum ne contient que les ids de déclencheurs de la scène + `AUCUN`) puis `get_puzzle_narrative()` (informé du résultat mécanique, **sans** la liste des déclencheurs — anti-fuite : la narration d'un échec ne peut pas révéler la solution). Implémenté sur les cinq providers + `FallbackProvider`.
+- **`les_cavernes_oubliees` remanié pour tester le système** : les deux combats gobelin mènent à `cadavre_gobelin` (fouiller → petite clé rouillée ; continuer → rien) ; `coffre` converti de `narrative` en `enigme` à trois déclencheurs (clé → `troll` ; forcer → `troll_embuscade`, conserve l'embranchement « rune qui explose » existant ; rebrousser chemin → boucle de retour `retour_cadavre` → `cadavre_gobelin_retour` → `retour_coffre` → `coffre`, permettant d'aller chercher la clé oubliée). L'ouverture à la clé donne l'objet `arme_arcanique` (narratif — l'indice sur la faiblesse MAGIE du troll reste porté par la narration, pas par une mécanique).
+- **Micro-décisions** : la clé n'est pas consommée à l'ouverture ; un échec d'énigme ne coûte ni PV ni ressource ; indices gradués hors périmètre (compteur de tentatives envisagé plus tard).
+- **Interface web** : panneau inventaire, échec d'énigme réaffichant le champ d'action (pas de bouton « Continuer »), et **tolérance aux scènes sans image** (`image_url()` renvoie `None` si le fichier n'existe pas, le template n'affiche pas de `<img>`) — première brique de la direction « peu d'images », les nouvelles scènes n'ont pas d'illustration.

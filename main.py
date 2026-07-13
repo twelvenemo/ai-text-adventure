@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 from bestiaire import BESTIARY, make_enemy
 from combat import resolve_action
 from llm_providers import get_provider
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, SCENARIOS
+from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS
 
 load_dotenv()
 
@@ -31,7 +31,27 @@ def new_player() -> dict:
         "magic": 100,
         "max_magic": 100,
         "defended": False,
+        "inventory": [],
     }
+
+
+def add_item(player: dict, item_id: str) -> bool:
+    """Ajoute un objet a l'inventaire. Renvoie False s'il y est deja (rien n'est ajoute
+    — permet de narrer "deja fouille" plutot que de dupliquer l'objet)."""
+    if item_id in player["inventory"]:
+        return False
+    player["inventory"].append(item_id)
+    return True
+
+
+def has_items(player: dict, item_ids: list) -> bool:
+    return all(item_id in player["inventory"] for item_id in item_ids)
+
+
+def format_inventory(player: dict) -> str:
+    if not player["inventory"]:
+        return "(vide)"
+    return ", ".join(ITEMS.get(item_id, item_id) for item_id in player["inventory"])
 
 
 def pick_enemy(scene: dict) -> dict:
@@ -79,6 +99,95 @@ def apply_narrative_outcome(player: dict, scene: dict, outcome: str) -> dict:
         penalty_applied = penalty["amount"]
 
     return {"reward_applied": reward_applied, "penalty_applied": penalty_applied}
+
+
+def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
+    """Applique le resultat deterministe d'une tentative sur une scene enigme : verifie
+    que le declencheur matche existe, que les objets requis sont dans l'inventaire, et
+    applique l'eventuel gain d'objet. Mute player en place. Renvoie un resume :
+    - status : "success" (transition), "missing_item" ou "no_match" (on reste sur la scene)
+    - trigger : le declencheur concerne (None si no_match)
+    - item_gained : id de l'objet ajoute a l'inventaire ce tour (None sinon)
+    - already_looted : True si le declencheur donnait un objet deja possede
+    - transition_outcome : l'id du declencheur si success, None sinon"""
+    trigger = next((t for t in scene["triggers"] if t["id"] == matched_id), None)
+    summary = {
+        "status": "no_match",
+        "trigger": trigger,
+        "item_gained": None,
+        "already_looted": False,
+        "transition_outcome": None,
+    }
+    if trigger is None:
+        return summary
+
+    if not has_items(player, trigger.get("requires_items", [])):
+        summary["status"] = "missing_item"
+        return summary
+
+    gives = trigger.get("gives_item")
+    if gives:
+        if add_item(player, gives):
+            summary["item_gained"] = gives
+        else:
+            summary["already_looted"] = True
+
+    summary["status"] = "success"
+    summary["transition_outcome"] = trigger["id"]
+    return summary
+
+
+def build_puzzle_turn(scene: dict, action_text: str) -> str:
+    """Message utilisateur pour l'appel de MATCHING d'enigme : situation, liste des
+    declencheurs et action du joueur. Seul cet appel voit les declencheurs — jamais
+    l'appel de narration, pour que la solution ne puisse pas fuir dans le texte."""
+    lines = [f"[SITUATION] {scene['text']}", "[DECLENCHEURS]"]
+    for trigger in scene["triggers"]:
+        lines.append(f"- {trigger['id']} : {trigger['match']}")
+    lines.append(f"[ACTION DU JOUEUR] {action_text}")
+    return "\n".join(lines)
+
+
+def build_puzzle_context(summary: dict) -> str:
+    """Bloc [RESULTAT MECANIQUE] pour l'appel de narration d'enigme, construit a partir
+    du resume de resolve_puzzle — sans jamais mentionner les autres declencheurs."""
+    lines = ["", "[RESULTAT MECANIQUE — base ta narration sur ces faits, sans les citer textuellement]"]
+    if summary["status"] == "success":
+        lines.append("Issue : l'action du joueur debloque la situation — REUSSITE.")
+        if summary["already_looted"]:
+            lines.append("Le joueur a deja recupere ce qu'il y avait a prendre ici : decris qu'il ne trouve rien de nouveau.")
+        else:
+            hint = summary["trigger"].get("outcome_hint")
+            if hint:
+                lines.append(f"Ce qui se passe : {hint}")
+            if summary["item_gained"]:
+                lines.append(f"Objet obtenu : {ITEMS[summary['item_gained']]} — mentionne clairement sa decouverte.")
+    elif summary["status"] == "missing_item":
+        lines.append(
+            "Issue : l'approche du joueur est la bonne, mais il ne possede pas ce qu'il "
+            "faut pour la mener a bien — ECHEC."
+        )
+        hint = summary["trigger"].get("missing_hint")
+        if hint:
+            lines.append(f"Ce qui se passe : {hint}")
+        lines.append("Ne revele pas ou trouver ce qui manque.")
+    else:
+        lines.append("Issue : l'action du joueur ne debloque pas la situation — ECHEC, sans consequence.")
+        lines.append(
+            "Decris la tentative qui ne mene a rien. Ne revele JAMAIS ce qu'il faudrait "
+            "faire a la place, aucun indice."
+        )
+    return "\n".join(lines)
+
+
+def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict) -> str:
+    """Message utilisateur pour l'appel de NARRATION d'enigme : situation, action et
+    resultat mecanique calcule — sans la liste des declencheurs (anti-fuite)."""
+    return (
+        f"[SITUATION] {scene['text']}\n"
+        f"[ACTION DU JOUEUR] {action_text}"
+        + build_puzzle_context(summary)
+    )
 
 
 def resolve_transition(scene: dict, outcome: str) -> str:
@@ -224,6 +333,50 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
     return "defeat" if player["hp"] <= 0 else outcome
 
 
+def run_enigme_scene(provider, player: dict, scene: dict) -> str:
+    """Enigme deterministe : boucle jusqu'a ce que l'action du joueur matche un
+    declencheur dont les conditions d'inventaire sont remplies. Le LLM ne fait que le
+    matching semantique et la narration — les solutions vivent dans scenario.py.
+    Renvoie l'id du declencheur reussi (cle de transition) ou 'quit'."""
+    print(scene["text"])
+    print(f"[Inventaire] {format_inventory(player)}\n")
+
+    trigger_ids = [t["id"] for t in scene["triggers"]]
+    while True:
+        action_text = input("> ").strip()
+        if action_text.lower() in ("quit", "exit"):
+            return "quit"
+        if not action_text:
+            continue
+
+        messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
+        try:
+            matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
+        except Exception as exc:
+            print(f"[ERREUR classification] {exc}")
+            continue
+
+        summary = resolve_puzzle(player, scene, matched)
+
+        narrative_messages = [
+            {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
+        ]
+        try:
+            narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
+        except Exception:
+            narrative = "[Narration indisponible pour ce tour.]"
+
+        print(f"\n{narrative}")
+        if summary["item_gained"]:
+            print(f"(+ objet : {ITEMS[summary['item_gained']]})")
+            print(f"[Inventaire] {format_inventory(player)}")
+
+        if summary["status"] == "success":
+            print()
+            return summary["transition_outcome"]
+        print()
+
+
 def run_narration_scene(scene: dict) -> str:
     """Pur moment narratif (ouverture, transition, epilogue) : aucun appel LLM, aucune
     jauge modifiee. Affiche le texte et attend une touche. Renvoie 'continue' ou 'quit'."""
@@ -263,6 +416,8 @@ def run_scenario(provider, scenario_key: str) -> None:
             outcome = run_combat_scene(provider, player, scene)
         elif scene["type"] == "narrative":
             outcome = run_narrative_scene(provider, player, scene)
+        elif scene["type"] == "enigme":
+            outcome = run_enigme_scene(provider, player, scene)
         elif scene["type"] == "rest":
             outcome = run_rest_scene(player, scene)
         elif scene["type"] == "narration":

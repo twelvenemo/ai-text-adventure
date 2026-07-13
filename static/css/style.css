@@ -144,6 +144,20 @@ h1, h2 {
 .gauge-fill.stamina { background: var(--stamina); }
 .gauge-fill.magic { background: var(--magic); }
 
+.inventory-panel {
+    padding: 6px 16px;
+    font-size: 0.9em;
+}
+
+.inventory-label {
+    color: var(--muted);
+}
+
+.inventory-empty {
+    color: var(--muted);
+    font-style: italic;
+}
+
 .enemy-panel {
     border-color: var(--hp);
     padding-bottom: 6px;

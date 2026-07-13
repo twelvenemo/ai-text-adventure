@@ -30,6 +30,19 @@ Types de scene (briques reutilisables, adressees par id) :
                 dans un contexte different, ex: une embuscade suite a un echec ailleurs,
                 ou une meme creature dans une autre histoire).
 - "rest"      : restauration deterministe (aucun appel LLM). Issue unique : continue.
+- "enigme"    : enigme deterministe a declencheurs (voir REGLES_JEU.md §1.13). La scene
+                liste des "triggers" : chacun decrit la solution canonique qui le
+                declenche ("match"), d'eventuels objets requis ("requires_items",
+                verifies par le code dans l'inventaire), un objet donne ("gives_item")
+                et des textes factuels pour la narration ("outcome_hint" en cas de
+                reussite, "missing_hint" si l'approche est bonne mais l'objet manque).
+                Le LLM ne fait que du matching semantique (l'action du joueur
+                accomplit-elle un declencheur ?) puis de la narration informee du
+                resultat — les solutions vivent ici, dans le code. Tant qu'aucun
+                declencheur valide ne matche, le joueur reste sur la scene et retente
+                (rester bloque fait partie du jeu : la solution existe et se cherche).
+                Issues : les ids des declencheurs (les "transitions" sont indexees par
+                ces ids).
 
 "image" (reserve, toujours None pour l'instant) : emplacement prevu pour une future
 reference d'illustration par scene, quand la surcouche graphique sera ajoutee — avoir
@@ -55,6 +68,13 @@ changement de code n'est necessaire.
 END_VICTORY = "__victoire__"
 END_DEFEAT = "__defaite__"
 END_FLEE = "__fuite__"
+
+# Objets d'inventaire : id -> nom affichable. Seul le code ajoute/verifie des objets
+# (gives_item / requires_items des scenes "enigme") — jamais le LLM.
+ITEMS = {
+    "cle_rouillee": "Petite cle rouillee",
+    "arme_arcanique": "Arme ancienne gravee de runes",
+}
 
 
 def scene_image_path(scenario_key: str, scene_id: str, scene: dict) -> str:
@@ -100,7 +120,7 @@ SCENARIOS = {
                     "vacarme de l'eboulement."
                 ),
                 "image": None,
-                "transitions": {"victory": "repos", "flee": END_FLEE},
+                "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
             },
             "chemin_parallele": {
                 "type": "narration",
@@ -122,7 +142,38 @@ SCENARIOS = {
                     "que vous ayez pu reprendre vos reperes."
                 ),
                 "image": None,
-                "transitions": {"victory": "repos", "flee": END_FLEE},
+                "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
+            },
+            "cadavre_gobelin": {
+                "type": "enigme",
+                "text": (
+                    "Le gobelin eclaireur git sur le sol de la galerie, sa dague encore "
+                    "serree dans son poing. Sa besace de cuir, a moitie ouverte, a "
+                    "repandu quelques breloques sans valeur. Plus loin, le passage "
+                    "s'enfonce dans la penombre."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller le cadavre, la besace ou les affaires du gobelin",
+                        "gives_item": "cle_rouillee",
+                        "outcome_hint": (
+                            "En fouillant la depouille, le joueur decouvre une petite "
+                            "cle rouillee pendue a un lacet de cuir autour du cou du "
+                            "gobelin."
+                        ),
+                    },
+                    {
+                        "id": "continuer",
+                        "match": "poursuivre sa route dans la galerie sans s'attarder sur le cadavre",
+                        "outcome_hint": (
+                            "Le joueur laisse la depouille derriere lui et s'enfonce "
+                            "dans la galerie."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "repos", "continuer": "repos"},
             },
             "repos": {
                 "type": "rest",
@@ -149,22 +200,110 @@ SCENARIOS = {
                 "transitions": {"REUSSITE": "coffre", "PARTIEL": "coffre", "ECHEC": "coffre"},
             },
             "coffre": {
-                "type": "narrative",
+                "type": "enigme",
                 "text": (
                     "Au fond d'une galerie, un vieux coffre est scelle par une rune qui luit "
-                    "faiblement. A l'interieur, a travers l'entrebaillement, une lueur bleutee "
-                    "pulse doucement — une arme ancienne, gravee de symboles arcaniques, semble "
-                    "attendre d'etre reclamee. L'ouvrir de force ou tenter de dejouer la rune ?"
+                    "faiblement au-dessus d'une serrure de fer ouvragee. A travers "
+                    "l'entrebaillement, une lueur bleutee pulse doucement — une arme ancienne, "
+                    "gravee de symboles arcaniques, semble attendre d'etre reclamee. La rune "
+                    "absorbe toute magie dirigee contre elle : la serrure semble etre la seule "
+                    "voie."
                 ),
-                "resolution": "jugement",
                 "image": None,
-                "reward": {"resource": "magic", "amount": 20},
-                "penalty": {"amount": 15},
+                "triggers": [
+                    {
+                        "id": "ouvrir_avec_cle",
+                        "match": (
+                            "introduire ou tourner une cle dans la serrure du coffre — "
+                            "uniquement avec une cle, pas du crochetage avec un autre objet"
+                        ),
+                        "requires_items": ["cle_rouillee"],
+                        "gives_item": "arme_arcanique",
+                        "outcome_hint": (
+                            "La petite cle rouillee tourne dans la serrure ; la rune "
+                            "s'eteint doucement et le coffre s'ouvre sur une arme "
+                            "ancienne gravee de symboles arcaniques, que le joueur "
+                            "recupere."
+                        ),
+                        "missing_hint": (
+                            "Le joueur cherche de quoi actionner la serrure, mais il ne "
+                            "possede rien qui puisse y entrer."
+                        ),
+                    },
+                    {
+                        "id": "forcer",
+                        "match": (
+                            "forcer, briser ou fracasser le coffre, sa serrure ou sa rune "
+                            "par la force brute ou la magie"
+                        ),
+                        "outcome_hint": (
+                            "La rune explose en un eclat de lumiere aveuglant et un "
+                            "vacarme assourdissant se repercute dans les galeries."
+                        ),
+                    },
+                    {
+                        "id": "rebrousser_chemin",
+                        "match": "faire demi-tour, revenir sur ses pas vers les galeries precedentes",
+                        "outcome_hint": (
+                            "Le joueur laisse le coffre derriere lui et rebrousse chemin "
+                            "dans la galerie."
+                        ),
+                    },
+                ],
                 "transitions": {
-                    "REUSSITE": "troll",
-                    "PARTIEL": "troll",
-                    "ECHEC": "troll_embuscade",
+                    "ouvrir_avec_cle": "troll",
+                    "forcer": "troll_embuscade",
+                    "rebrousser_chemin": "retour_cadavre",
                 },
+            },
+            "retour_cadavre": {
+                "type": "narration",
+                "text": (
+                    "Vous rebroussez chemin, enjambant avec precaution les dalles du "
+                    "corridor piege desormais reperees, jusqu'a la galerie ou git le "
+                    "gobelin eclaireur."
+                ),
+                "image": None,
+                "transitions": {"continue": "cadavre_gobelin_retour"},
+            },
+            "cadavre_gobelin_retour": {
+                "type": "enigme",
+                "text": (
+                    "La depouille du gobelin git toujours la ou vous l'avez laissee, sa "
+                    "besace de cuir a moitie ouverte. Derriere vous, le chemin remonte "
+                    "vers le coffre scelle."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller le cadavre, la besace ou les affaires du gobelin",
+                        "gives_item": "cle_rouillee",
+                        "outcome_hint": (
+                            "En fouillant la depouille, le joueur decouvre une petite "
+                            "cle rouillee pendue a un lacet de cuir autour du cou du "
+                            "gobelin."
+                        ),
+                    },
+                    {
+                        "id": "repartir",
+                        "match": "repartir vers le coffre scelle, reprendre le chemin en sens inverse",
+                        "outcome_hint": (
+                            "Le joueur quitte la depouille et reprend le chemin du "
+                            "coffre."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "retour_coffre", "repartir": "retour_coffre"},
+            },
+            "retour_coffre": {
+                "type": "narration",
+                "text": (
+                    "Vous remontez la galerie et retraversez le corridor piege avec la "
+                    "meme prudence, jusqu'au coffre scelle et sa rune luisante."
+                ),
+                "image": None,
+                "transitions": {"continue": "coffre"},
             },
             "troll": {
                 "type": "combat",
