@@ -35,11 +35,14 @@ body {
     padding: 16px 16px 8px;
 }
 
-/* Page de jeu (scene.html) uniquement : contrainte a la hauteur de l'ecran, aucun
-   defilement de la page elle-meme. Le menu et la fin de partie restent des pages
-   normales (defilables si besoin, ex: liste de scenarios qui s'allonge). */
+/* ── Page de jeu (scene.html) : "table de jeu" ─────────────────────────────
+   Deux colonnes : le journal de partie (defilant, toute la narration s'accumule)
+   et la fiche laterale permanente (jauges, inventaire, ennemi). Contrainte a la
+   hauteur de l'ecran, seule la colonne du journal defile. Le menu et la fin de
+   partie restent des pages normales. */
 .page.scene-page {
     height: 100vh;
+    max-width: 1100px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -47,29 +50,176 @@ body {
 
 .page.scene-page footer {
     flex: 0 0 auto;
-    margin-top: 4px;
+    margin: 4px 0 0;
 }
 
-#scene-body {
-    display: flex;
-    flex-direction: column;
+.game-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 16px;
     flex: 1 1 auto;
     min-height: 0;
-    gap: 8px;
-    overflow: hidden;
 }
 
-#scene-body .top-bar,
-#scene-body .scene-image,
-#scene-body .panel,
-#scene-body .action-form {
-    flex: 0 0 auto;
+.journal-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
 }
 
-#scene-body .narrative-panel {
+#journal {
     flex: 1 1 auto;
-    min-height: 48px;
+    min-height: 0;
     overflow-y: auto;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    scrollbar-width: thin;
+}
+
+#sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* ── Entrees du journal ──────────────────────────────────────────────────── */
+
+.entry {
+    margin: 10px 0;
+}
+
+.entry p {
+    margin: 4px 0;
+    line-height: 1.5;
+}
+
+/* Le passe est estompe et legerement reduit ; seule l'entree .current (la narration
+   en cours) est en pleine couleur, avec un lisere dore et un fondu a l'arrivee. */
+.entry-scene,
+.entry-narration {
+    color: var(--muted);
+    font-size: 0.95em;
+}
+
+.entry.current {
+    color: var(--text);
+    font-size: 1.05em;
+    border-left: 3px solid var(--accent);
+    padding-left: 14px;
+    margin: 16px 0;
+    animation: entry-fade-in 0.6s ease-out;
+}
+
+@keyframes entry-fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.entry-action p {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.entry-result p {
+    color: var(--muted);
+    font-size: 0.82em;
+}
+
+.entry-result.reward p { color: var(--stamina); }
+.entry-result.penalty p { color: var(--hp); }
+
+.entry-error p {
+    color: var(--error);
+    font-weight: bold;
+}
+
+.entry-divider {
+    text-align: center;
+    color: var(--border);
+    letter-spacing: 8px;
+    margin: 20px 0;
+    user-select: none;
+}
+
+/* Illustrations du livre : l'image epique d'ouverture du scenario et les issues de
+   combat — pleine largeur du journal, comme une planche illustree. */
+.entry-image img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    border: 3px solid var(--border);
+    border-radius: 4px;
+    display: block;
+}
+
+/* ── Fiche laterale ──────────────────────────────────────────────────────── */
+
+.side-panel {
+    margin-bottom: 0;
+    padding: 10px 14px;
+}
+
+.side-title h1 {
+    font-size: 1em;
+    margin: 2px 0;
+    text-align: center;
+}
+
+.side-heading {
+    font-family: "Trebuchet MS", sans-serif;
+    font-size: 0.8em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+}
+
+#sidebar .gauge {
+    margin: 6px 0;
+}
+
+.inventory-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 0.9em;
+}
+
+.inventory-list li {
+    margin: 3px 0;
+}
+
+.quit-form {
+    margin-top: auto;
+    text-align: center;
+}
+
+/* Petits ecrans : une seule colonne, la fiche (compacte) au-dessus du journal. */
+@media (max-width: 860px) {
+    .game-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    #sidebar {
+        order: -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+    #sidebar .side-panel {
+        flex: 1 1 160px;
+    }
+    .quit-form {
+        margin-top: 0;
+        align-self: center;
+    }
 }
 
 h1, h2 {
@@ -84,19 +234,6 @@ h1, h2 {
     margin: 4px 0;
 }
 
-.scene-image {
-    width: 100%;
-    max-height: 32vh;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    border: 3px solid var(--border);
-    border-radius: 4px;
-    display: block;
-    background: #000;
-}
-
 .panel {
     background: var(--panel);
     border: 2px solid var(--border);
@@ -109,17 +246,6 @@ h1, h2 {
     font-size: 1.05em;
     line-height: 1.4;
     margin: 6px 0;
-}
-
-.gauges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 4px 0;
-}
-
-.gauge {
-    flex: 1 1 140px;
 }
 
 .gauge-label {
@@ -143,15 +269,6 @@ h1, h2 {
 .gauge-fill.hp { background: var(--hp); }
 .gauge-fill.stamina { background: var(--stamina); }
 .gauge-fill.magic { background: var(--magic); }
-
-.inventory-panel {
-    padding: 6px 16px;
-    font-size: 0.9em;
-}
-
-.inventory-label {
-    color: var(--muted);
-}
 
 .inventory-empty {
     color: var(--muted);
@@ -230,25 +347,6 @@ button.secondary {
     image-rendering: pixelated;
     border: 3px solid var(--border);
     border-radius: 4px;
-}
-
-.result-line {
-    margin: 4px 0;
-}
-
-.result-line.reward { color: var(--stamina); }
-.result-line.penalty { color: var(--hp); }
-.result-line.error { color: var(--error); font-weight: bold; }
-
-.top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 4px;
-}
-
-.top-bar form {
-    margin: 0;
 }
 
 footer {

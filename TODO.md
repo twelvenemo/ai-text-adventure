@@ -8,11 +8,12 @@
 - [ ] **Limiter les potions** — actuellement illimitées en combat (les faire passer par l'inventaire ?)
 - [ ] **Étoffer le scénario au fil de l'eau** — nouvelle direction « scénario d'abord » : plus de scènes/énigmes, bestiaire étoffé au fur et à mesure, très peu d'images
 - [ ] **Loguer les tentatives d'énigme non matchées** — pour enrichir les déclencheurs avec les bonnes idées des joueurs
-- [ ] **Générer les vraies illustrations de scènes** — à réévaluer : la direction « peu d'images » réduit le besoin ; prompts disponibles dans `image_prompts.md`
+- [ ] **Générer les images d'intro épiques + images de mort manquantes** — seules images encore affichées (une intro par scénario + une mort par ennemi) ; il manque notamment l'intro des nouveaux scénarios remaniés et la mort du Gardien du pont ; prompts dans `image_prompts.md` (à élaguer des scènes qui ne s'affichent plus)
 - [ ] **Authentification web** — l'interface Flask n'a aucune protection (état en cookie de session)
 
 ## Fait
 
+- [x] **Refonte de l'interface web : journal de partie « table de jeu »** (2026-07-13) — toute la narration s'accumule à l'écran (journal côté client, sessionStorage), narration courante encadrée + fondu, passé estompé, actions restituées « > … », fiche latérale permanente (jauges/inventaire/ennemi), images réduites à l'intro épique du scénario + fins de combat. POST /play renvoie des entrées de journal en JSON. Testé : 46 assertions stub + flux combat + rendu visuel Chrome headless. Voir REGLES_JEU.md §1.14
 - [x] **L'épreuve du gardien : énigme à essais limités + boss évitable** (2026-07-13) — nouvelle mécanique `max_attempts` (compteur d'essais, issue réservée `ECHEC_FINAL`, hints de narration `no_match_hint`/`failure_hint`), nouvel ennemi Gardien du pont (200 PV, boss), `lembuscade_du_pont` remanié (4 → 7 scènes : énigme du torrent, boss évitable par la bonne réponse, deux épilogues). Correctif : images de mort manquantes tolérées. Testé : graphe, 20 assertions web, matching réel 10/10, narration du compte à rebours. Voir REGLES_JEU.md §1.13 et docs/scenarios/lembuscade_du_pont.md
 - [x] **Inventaire + scènes énigme déterministes** (2026-07-13) — nouveau type de scène `enigme` (solutions dans le code, LLM en matching sémantique + narration anti-fuite, deux appels), inventaire visible en temps réel (console + panneau web), `les_cavernes_oubliees` remanié : fouille du cadavre du gobelin → clé → serrure du coffre, avec boucle de retour si arrivé au coffre sans la clé. Testé : intégrité du graphe, 24 assertions web (provider factice), 11/11 en matching réel (Groq), anti-fuite vérifié. Voir REGLES_JEU.md §1.13
 

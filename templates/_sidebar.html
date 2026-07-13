@@ -1,0 +1,46 @@
+{# Fiche laterale permanente : titre, jauges, inventaire, ennemi en combat, quitter.
+   Rendue au chargement (scene.html) et re-rendue a chaque reponse POST /play (cle
+   "panel" du JSON), ou le JS remplace le contenu de #sidebar. #}
+<div class="panel side-panel side-title">
+    <h1>{{ scenario_key.replace('_', ' ').title() }}</h1>
+</div>
+
+<div class="panel side-panel">
+    <div class="gauge">
+        <div class="gauge-label">PV {{ player.hp }}/{{ player.max_hp }}</div>
+        <div class="gauge-bar"><div class="gauge-fill hp" style="width: {{ (player.hp / player.max_hp * 100)|round|int }}%"></div></div>
+    </div>
+    <div class="gauge">
+        <div class="gauge-label">Endurance {{ player.stamina }}/{{ player.max_stamina }}</div>
+        <div class="gauge-bar"><div class="gauge-fill stamina" style="width: {{ (player.stamina / player.max_stamina * 100)|round|int }}%"></div></div>
+    </div>
+    <div class="gauge">
+        <div class="gauge-label">Magie {{ player.magic }}/{{ player.max_magic }}</div>
+        <div class="gauge-bar"><div class="gauge-fill magic" style="width: {{ (player.magic / player.max_magic * 100)|round|int }}%"></div></div>
+    </div>
+</div>
+
+<div class="panel side-panel inventory-panel">
+    <div class="side-heading">Inventaire</div>
+    {% if inventory_names %}
+    <ul class="inventory-list">
+        {% for name in inventory_names %}<li>{{ name }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="inventory-empty">(vide)</p>
+    {% endif %}
+</div>
+
+{% if enemy %}
+<div class="panel side-panel enemy-panel">
+    <div class="side-heading">{{ enemy.name }}</div>
+    <div class="gauge">
+        <div class="gauge-label">PV {{ enemy.hp }}/{{ enemy.max_hp }}</div>
+        <div class="gauge-bar"><div class="gauge-fill hp" style="width: {{ (enemy.hp / enemy.max_hp * 100)|round|int }}%"></div></div>
+    </div>
+</div>
+{% endif %}
+
+<form class="quit-form" method="post" action="{{ url_for('quit_game') }}">
+    <button type="submit" class="secondary">Quitter</button>
+</form>

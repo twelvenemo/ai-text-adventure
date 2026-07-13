@@ -1,0 +1,24 @@
+{# Une entree du journal de partie. Rendue cote serveur (ici) puis AJOUTEE au journal
+   par le JS de scene.html — jamais remplacee. Types :
+   - scene     : texte d'ouverture d'une scene (candidat a la mise en valeur "current")
+   - narration : narration du Maitre du Jeu (candidat a la mise en valeur "current")
+   - action    : action tapee par le joueur, restituee comme dans un livre-jeu
+   - result    : ligne mecanique (jet, degats, objet, essais restants) — css: reward/penalty
+   - image     : illustration (intro epique du scenario, issue de combat)
+   - divider   : separateur entre deux scenes
+   - error     : erreur d'appel LLM #}
+{% if e.type == "scene" %}
+<div class="entry entry-scene"><p>{{ e.text }}</p></div>
+{% elif e.type == "narration" %}
+<div class="entry entry-narration"><p>{{ e.text }}</p></div>
+{% elif e.type == "action" %}
+<div class="entry entry-action"><p>&gt; {{ e.text }}</p></div>
+{% elif e.type == "result" %}
+<div class="entry entry-result {{ e.css or "" }}"><p>{{ e.text }}</p></div>
+{% elif e.type == "image" %}
+<div class="entry entry-image"><img src="{{ e.src }}" alt="{{ e.alt }}"></div>
+{% elif e.type == "divider" %}
+<div class="entry entry-divider">&#9670;</div>
+{% elif e.type == "error" %}
+<div class="entry entry-error"><p>{{ e.text }}</p></div>
+{% endif %}

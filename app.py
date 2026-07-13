@@ -1,21 +1,31 @@
 """
-Interface web statique (Flask) : un menu pour choisir le scenario, puis un affichage
-scene par scene (image + narration + formulaire d'action).
+Interface web (Flask) : un menu pour choisir le scenario, puis un ecran de jeu en
+"table de jeu" — un JOURNAL DE PARTIE ou toute la narration s'accumule comme un livre
+qui s'ecrit (les scenes passees restent lisibles en defilant, estompees), la narration
+en cours est mise en valeur (encadre + fondu), et une fiche permanente (jauges,
+inventaire, ennemi) occupe la colonne laterale.
 
 Reutilise integralement le moteur de jeu existant (main.py / combat.py / bestiaire.py /
 scenario.py) sans dupliquer la logique de resolution. L'etat de la partie en cours vit
 dans la session Flask (cookie signe) : "scenario_key", "current_scene_id", "player",
-"enemy", "messages" (historique de conversation LLM pour la scene de combat en cours),
-"last_turn" (dernier resultat a afficher sur la scene courante).
+"enemy", "messages", "last_turn", "puzzle_attempts", "game_id".
 
-Le premier chargement d'une scene (GET /play) rend la page complete. Chaque soumission
-d'action ensuite (POST /play) est faite en AJAX par le JS de scene.html : la reponse est
-du JSON, soit {"redirect": url} (fin de partie), soit {"html": "..."} — un fragment
-(_scene_body.html) que le JS injecte a la place du contenu courant, sans recharger la
-page ni declencher le curseur de chargement du navigateur.
+Le journal, lui, vit COTE CLIENT (DOM + sessionStorage, cle par game_id) : le cookie de
+session est limite a ~4 Ko, y stocker l'historique complet le ferait deborder. Chaque
+POST /play repond en JSON :
+- {"entries": [fragments HTML a AJOUTER au journal], "panel": fragment HTML de la fiche
+  laterale, "form": "action" | "continue"} — le JS de scene.html ajoute les entrees au
+  journal (il ne remplace plus l'ecran), met a jour la fiche, regle le formulaire, et
+  sauvegarde le journal dans sessionStorage pour survivre a un rafraichissement ;
+- ou {"redirect": url} en fin de partie (le JS purge alors le journal sauvegarde).
+
+Direction "peu d'images" : seules subsistent l'image epique d'ouverture du scenario
+(premiere entree du journal) et les images de fin de combat (ennemi vaincu / heros
+vaincu), inserees comme des illustrations dans le livre. Tout le reste est du texte.
 """
 
 import os
+import uuid
 
 from dotenv import load_dotenv
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
@@ -68,8 +78,7 @@ def friendly_error_message(exc: Exception) -> str:
 def static_url_if_exists(rel: str):
     """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — les
     nouvelles scenes (et les nouveaux ennemis) n'ont plus vocation a etre tous
-    illustres (direction "peu d'images" : la narration porte la scene, le template
-    n'affiche alors pas d'<img>)."""
+    illustres (direction "peu d'images")."""
     if not os.path.exists(os.path.join(app.static_folder, rel)):
         return None
     return url_for("static", filename=rel)
@@ -90,19 +99,83 @@ def current_scenario_and_scene():
     return scenario_key, scenario, scene_id, scenario["scenes"][scene_id]
 
 
-def scene_context() -> dict:
-    """Rassemble les variables de rendu pour la scene COURANTE (relit la session a
-    l'appel, donc reflete tout changement fait juste avant par enter_scene/mutation)."""
-    scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
-    player = session["player"]
-    enemy = session.get("enemy")
-    intro_text = scene.get("intro_override") or (enemy["intro"] if enemy else None)
-    last_turn = session.get("last_turn")
+# ─── Journal de partie : construction des entrees ─────────────────────────────
 
-    # Image par defaut de la scene courante ; remplacee par l'image de mort appropriee
-    # des que le tour de combat revele une issue terminale (avant la transition de scene).
-    img = image_url(scenario_key, scene_id, scene)
-    if last_turn and last_turn.get("kind") == "combat":
+def render_entry(e: dict) -> str:
+    return render_template("_entry.html", e=e)
+
+
+def render_entries(entries: list) -> list:
+    return [render_entry(e) for e in entries]
+
+
+def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scene: dict) -> list:
+    """Entrees de journal a l'entree d'une scene : texte d'ouverture, precede de
+    l'image epique du scenario s'il s'agit de sa scene de depart, suivi des gains de
+    repos le cas echeant. Le separateur entre scenes est ajoute par l'appelant."""
+    entries = []
+    if scene_id == scenario["start"]:
+        src = image_url(scenario_key, scene_id, scene)
+        if src:
+            entries.append({"type": "image", "src": src, "alt": scenario_key})
+
+    if scene["type"] == "combat":
+        enemy = session.get("enemy")
+        text = scene.get("intro_override") or (enemy["intro"] if enemy else "")
+    else:
+        text = scene["text"]
+    entries.append({"type": "scene", "text": text})
+
+    if scene["type"] == "rest":
+        last_turn = session.get("last_turn") or {}
+        if last_turn.get("kind") == "rest":
+            entries.append({
+                "type": "result", "css": "reward",
+                "text": f"+{last_turn['stamina_gain']} endurance, +{last_turn['magic_gain']} magie",
+            })
+    return entries
+
+
+def last_turn_entries(last_turn: dict, enemy: dict) -> list:
+    """Entrees de journal correspondant au resultat d'un tour deja resolu (stocke dans
+    la session). Utilise a la fois au moment du POST (nouvelles entrees a ajouter) et
+    au rechargement de la page (re-amorcage du journal si sessionStorage est vide)."""
+    entries = []
+    kind = last_turn.get("kind")
+
+    if kind == "narrative":
+        entries.append({"type": "narration", "text": last_turn["narrative"]})
+        entries.append({"type": "result", "text": f"Resultat : {last_turn['roll_outcome']}"})
+        if last_turn.get("reward_applied"):
+            pool_key, amount = last_turn["reward_applied"]
+            entries.append({"type": "result", "css": "reward", "text": f"+{amount} {pool_key}"})
+        if last_turn.get("penalty_applied"):
+            entries.append({"type": "result", "css": "penalty", "text": f"-{last_turn['penalty_applied']} PV"})
+
+    elif kind == "enigme":
+        entries.append({"type": "narration", "text": last_turn["narrative"]})
+        if last_turn.get("item_gained_name"):
+            entries.append({"type": "result", "css": "reward", "text": f"+ Objet : {last_turn['item_gained_name']}"})
+        if last_turn.get("attempts_left") is not None and not last_turn.get("transition_outcome"):
+            entries.append({"type": "result", "css": "penalty", "text": f"Essais restants : {last_turn['attempts_left']}"})
+
+    elif kind == "combat":
+        result = last_turn["result"]
+        resolution = last_turn["resolution"]
+        entries.append({"type": "narration", "text": result["narrative"]})
+        entries.append({
+            "type": "result",
+            "text": (
+                f"{result['action_category']} (intensite {resolution['effective_intensity']}, "
+                f"ressource {result['resource_type']}) — jet : {result['roll_outcome']} — "
+                f"degats infliges {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
+            ),
+        })
+        if resolution.get("resource_note"):
+            entries.append({"type": "result", "text": resolution["resource_note"]})
+
+        # Illustration de fin de combat (si elle existe) : une ponctuation dramatique
+        # inseree dans le livre, pas une image de scene.
         trigger = last_turn.get("transition_outcome")
         death_img = None
         if trigger == "victory" and enemy:
@@ -110,24 +183,42 @@ def scene_context() -> dict:
         elif trigger == "defeat":
             death_img = static_url_if_exists("images/hero_mort.png")
         if death_img:
-            img = death_img
+            entries.append({"type": "image", "src": death_img, "alt": "issue du combat"})
 
-    return {
-        "scenario_key": scenario_key,
-        "scene_id": scene_id,
-        "scene": scene,
-        "image": img,
-        "player": player,
-        "enemy": enemy,
-        "intro_text": intro_text,
-        "last_turn": last_turn,
-        "inventory_names": [ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
-    }
+    return entries
 
 
-def render_scene_fragment():
-    """JSON {"html": ...} avec le fragment de scene courant, pour une reponse AJAX."""
-    return jsonify(html=render_template("_scene_body.html", **scene_context()))
+def current_form_mode(scene: dict, last_turn: dict) -> str:
+    """"continue" quand la seule soumission possible est le bouton Continuer (scene
+    sans action, ou resultat de tour en attente de transition), "action" sinon."""
+    if scene["type"] in ("narration", "rest"):
+        return "continue"
+    pending = last_turn or {}
+    if pending.get("kind") == "narrative":
+        return "continue"
+    if pending.get("kind") in ("combat", "enigme") and pending.get("transition_outcome"):
+        return "continue"
+    return "action"
+
+
+def render_sidebar() -> str:
+    """Fragment HTML de la fiche laterale (titre, jauges, inventaire, ennemi)."""
+    scenario_key, _, _, _ = current_scenario_and_scene()
+    player = session["player"]
+    return render_template(
+        "_sidebar.html",
+        scenario_key=scenario_key,
+        player=player,
+        enemy=session.get("enemy"),
+        inventory_names=[ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
+    )
+
+
+def error_response(exc: Exception):
+    """Reponse JSON pour une erreur d'appel LLM : une entree de journal, l'etat du jeu
+    n'est pas modifie, le joueur peut simplement retenter son action."""
+    entry = {"type": "error", "text": friendly_error_message(exc) + " (reessaie ton action)"}
+    return jsonify(entries=[render_entry(entry)], panel=render_sidebar(), form="action")
 
 
 def enter_scene(scene_id: str, scene: dict) -> None:
@@ -174,144 +265,174 @@ def start(scenario_key: str):
     session.clear()
     session["scenario_key"] = scenario_key
     session["player"] = new_player()
+    # Identifiant de partie : cle du journal sauvegarde cote client (sessionStorage),
+    # pour qu'une nouvelle partie ne reaffiche jamais le journal de la precedente.
+    session["game_id"] = uuid.uuid4().hex[:12]
     enter_scene(start_id, scenario["scenes"][start_id])
     return redirect(url_for("play"))
 
 
 @app.route("/play", methods=["GET"])
 def play():
-    scenario_key, *_ = current_scenario_and_scene()
+    """Rendu complet de la page — au premier chargement ou a un rafraichissement. Le
+    journal est amorce avec la scene courante (+ le dernier resultat en attente) ; si
+    le client a un journal plus complet en sessionStorage, son JS le restaure."""
+    scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
     if scenario_key is None:
         return redirect(url_for("menu"))
-    return render_template("scene.html", **scene_context())
+
+    entries = scene_opening_entries(scenario_key, scenario, scene_id, scene)
+    last_turn = session.get("last_turn") or {}
+    if last_turn.get("kind") in ("narrative", "combat", "enigme"):
+        entries += last_turn_entries(last_turn, session.get("enemy"))
+
+    player = session["player"]
+    return render_template(
+        "scene.html",
+        scenario_key=scenario_key,
+        game_id=session.get("game_id", "legacy"),
+        journal_seed="".join(render_entries(entries)),
+        form_mode=current_form_mode(scene, session.get("last_turn")),
+        player=player,
+        enemy=session.get("enemy"),
+        inventory_names=[ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
+    )
 
 
 @app.route("/play", methods=["POST"])
 def play_post():
-    """Chaque scene narrative/combat se joue en deux temps : une soumission calcule le
-    resultat et le renvoie en JSON pour affichage sur la meme scene, sans avancer ;
-    c'est la soumission SUIVANTE (le bouton "Continuer", une fois le resultat visible)
-    qui declenche reellement la transition. Ca garantit que le joueur voit toujours le
-    resultat d'un tour — y compris le coup final d'un combat — avant de passer a la
-    scene suivante. narration/rest n'ont qu'une seule soumission possible ("Continuer")."""
+    """Chaque scene a action (narrative/enigme/combat) se joue en deux temps : une
+    soumission calcule le resultat et l'AJOUTE au journal sans avancer ; c'est la
+    soumission suivante (bouton "Continuer" une fois le resultat lu, quand le tour est
+    terminal) qui declenche la transition et ajoute l'ouverture de la scene suivante.
+    narration/rest n'ont que le "Continuer". Reponse : JSON (voir le docstring de
+    module)."""
     scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
     if scenario_key is None:
         return jsonify(redirect=url_for("menu"))
 
     player = session["player"]
     action_text = request.form.get("action_text", "").strip()
-    scene_type = scene["type"]
     pending = session.get("last_turn")
 
-    if scene_type in ("narration", "rest"):
-        outcome = "continue"
-
-    elif scene_type == "narrative":
-        if pending and pending.get("kind") == "narrative":
-            outcome = pending["transition_outcome"]
+    # ── Soumission "Continuer" : transition vers la scene suivante ──────────
+    if current_form_mode(scene, pending) == "continue":
+        if scene["type"] in ("narration", "rest"):
+            outcome = "continue"
         else:
-            messages = [{"role": "user", "content": build_narrative_turn(player, scene["text"], action_text)}]
-            try:
-                result = provider.get_narrative_response(messages, resolution=scene.get("resolution", "chance"))
-            except Exception as exc:
-                session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
-                return render_scene_fragment()
+            outcome = pending["transition_outcome"]
 
-            outcome_raw = result["roll_outcome"]
-            summary = apply_narrative_outcome(player, scene, outcome_raw)
-            session["player"] = player
-            session["last_turn"] = {
-                "kind": "narrative",
-                "narrative": result["narrative"],
-                "roll_outcome": outcome_raw,
-                "reward_applied": summary["reward_applied"],
-                "penalty_applied": summary["penalty_applied"],
-                "transition_outcome": "defeat" if player["hp"] <= 0 else outcome_raw,
-            }
-            return render_scene_fragment()
+        next_id = resolve_transition(scene, outcome)
+        if next_id in END_MESSAGES:
+            kind, message = END_MESSAGES[next_id]
+            session["end"] = {"kind": kind, "message": message}
+            return jsonify(redirect=url_for("end"))
+
+        next_scene = scenario["scenes"][next_id]
+        enter_scene(next_id, next_scene)
+        entries = [{"type": "divider"}] + scene_opening_entries(scenario_key, scenario, next_id, next_scene)
+        return jsonify(
+            entries=render_entries(entries),
+            panel=render_sidebar(),
+            form=current_form_mode(next_scene, session.get("last_turn")),
+        )
+
+    # ── Soumission d'une action de jeu ──────────────────────────────────────
+    if not action_text:
+        return jsonify(entries=[], panel=render_sidebar(), form="action")
+
+    entries = [{"type": "action", "text": action_text}]
+    scene_type = scene["type"]
+
+    if scene_type == "narrative":
+        messages = [{"role": "user", "content": build_narrative_turn(player, scene["text"], action_text)}]
+        try:
+            result = provider.get_narrative_response(messages, resolution=scene.get("resolution", "chance"))
+        except Exception as exc:
+            return error_response(exc)
+
+        outcome_raw = result["roll_outcome"]
+        summary = apply_narrative_outcome(player, scene, outcome_raw)
+        session["player"] = player
+        session["last_turn"] = {
+            "kind": "narrative",
+            "narrative": result["narrative"],
+            "roll_outcome": outcome_raw,
+            "reward_applied": summary["reward_applied"],
+            "penalty_applied": summary["penalty_applied"],
+            "transition_outcome": "defeat" if player["hp"] <= 0 else outcome_raw,
+        }
 
     elif scene_type == "enigme":
-        if pending and pending.get("kind") == "enigme" and pending.get("transition_outcome"):
-            outcome = pending["transition_outcome"]
-        else:
-            trigger_ids = [t["id"] for t in scene["triggers"]]
-            messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
-            attempts = session.get("puzzle_attempts", 0)
-            summary = None
-            try:
-                matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
-                summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
-                narrative_messages = [
-                    {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
-                ]
-                narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
-            except Exception as exc:
-                # apply_puzzle_attempt a pu ajouter un objet avant que la narration
-                # echoue : on le retire pour que la tentative rejouee reparte d'un etat
-                # propre (le compteur d'essais, lui, n'est pas sauve dans ce cas).
-                if summary and summary["item_gained"]:
-                    player["inventory"].remove(summary["item_gained"])
-                session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
-                return render_scene_fragment()
+        trigger_ids = [t["id"] for t in scene["triggers"]]
+        messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
+        attempts = session.get("puzzle_attempts", 0)
+        summary = None
+        try:
+            matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
+            summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
+            narrative_messages = [
+                {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
+            ]
+            narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
+        except Exception as exc:
+            # apply_puzzle_attempt a pu ajouter un objet avant que la narration echoue :
+            # on le retire pour que la tentative rejouee reparte d'un etat propre (le
+            # compteur d'essais, lui, n'est pas sauve dans ce cas).
+            if summary and summary["item_gained"]:
+                player["inventory"].remove(summary["item_gained"])
+            return error_response(exc)
 
-            session["player"] = player
-            session["puzzle_attempts"] = attempts
-            session["last_turn"] = {
-                "kind": "enigme",
-                "narrative": narrative,
-                "status": summary["status"],
-                "item_gained_name": ITEMS.get(summary["item_gained"]) if summary["item_gained"] else None,
-                "attempts_left": summary["attempts_left"],
-                "transition_outcome": summary["transition_outcome"],
-            }
-            return render_scene_fragment()
+        session["player"] = player
+        session["puzzle_attempts"] = attempts
+        session["last_turn"] = {
+            "kind": "enigme",
+            "narrative": narrative,
+            "status": summary["status"],
+            "item_gained_name": ITEMS.get(summary["item_gained"]) if summary["item_gained"] else None,
+            "attempts_left": summary["attempts_left"],
+            "transition_outcome": summary["transition_outcome"],
+        }
 
     elif scene_type == "combat":
-        if pending and pending.get("kind") == "combat" and pending.get("transition_outcome"):
-            outcome = pending["transition_outcome"]
-        else:
-            enemy = session["enemy"]
-            messages = session["messages"]
-            messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
-            try:
-                classification = provider.get_action_classification(messages)
-                resolution = resolve_action(
-                    player, enemy,
-                    classification["action_category"], classification["intensity"],
-                    classification["resource_type"], classification["roll_outcome"],
-                )
-                narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
-            except Exception as exc:
-                session["last_turn"] = {"kind": "error", "message": friendly_error_message(exc)}
-                return render_scene_fragment()
+        enemy = session["enemy"]
+        messages = session["messages"]
+        messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
+        try:
+            classification = provider.get_action_classification(messages)
+            resolution = resolve_action(
+                player, enemy,
+                classification["action_category"], classification["intensity"],
+                classification["resource_type"], classification["roll_outcome"],
+            )
+            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
+        except Exception as exc:
+            messages.pop()
+            return error_response(exc)
 
-            result = {**classification, "narrative": narrative_result["narrative"]}
-            messages.append({"role": "assistant", "content": result["narrative"]})
-            session["messages"] = messages
-            session["player"] = player
-            session["enemy"] = enemy
+        result = {**classification, "narrative": narrative_result["narrative"]}
+        messages.append({"role": "assistant", "content": result["narrative"]})
+        session["messages"] = messages
+        session["player"] = player
+        session["enemy"] = enemy
 
-            trigger = resolution["next_scene_trigger"]
-            session["last_turn"] = {
-                "kind": "combat",
-                "result": result,
-                "resolution": resolution,
-                "transition_outcome": trigger if trigger != "none" else None,
-            }
-            return render_scene_fragment()
+        trigger = resolution["next_scene_trigger"]
+        session["last_turn"] = {
+            "kind": "combat",
+            "result": result,
+            "resolution": resolution,
+            "transition_outcome": trigger if trigger != "none" else None,
+        }
 
     else:
         abort(500)
 
-    next_id = resolve_transition(scene, outcome)
-
-    if next_id in END_MESSAGES:
-        kind, message = END_MESSAGES[next_id]
-        session["end"] = {"kind": kind, "message": message}
-        return jsonify(redirect=url_for("end"))
-
-    enter_scene(next_id, scenario["scenes"][next_id])
-    return render_scene_fragment()
+    entries += last_turn_entries(session["last_turn"], session.get("enemy"))
+    return jsonify(
+        entries=render_entries(entries),
+        panel=render_sidebar(),
+        form=current_form_mode(scene, session["last_turn"]),
+    )
 
 
 @app.route("/end", methods=["GET"])

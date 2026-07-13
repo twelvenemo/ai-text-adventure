@@ -1,63 +1,108 @@
 {% extends "base.html" %}
-{% block title %}{{ scenario_key }} — {{ scene_id }}{% endblock %}
+{% block title %}{{ scenario_key }} — journal de partie{% endblock %}
 {% block page_class %}scene-page{% endblock %}
 {% block content %}
-<div id="scene-body">
-    {% include "_scene_body.html" %}
+<div class="game-layout" id="game" data-game-id="{{ game_id }}" data-form-mode="{{ form_mode }}">
+    <div class="journal-col">
+        <div id="journal">{{ journal_seed|safe }}</div>
+        <form class="action-form" id="action-form" method="post" action="{{ url_for('play_post') }}">
+            <input type="text" name="action_text" id="action-input" placeholder="Que fais-tu ?" autocomplete="off">
+            <button type="submit" id="action-button">Valider</button>
+        </form>
+    </div>
+    <aside id="sidebar">
+        {% include "_sidebar.html" %}
+    </aside>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-function setupSceneForm() {
-    const container = document.getElementById('scene-body');
-    const form = container.querySelector('.action-form');
-    if (!form) return;
-    form.addEventListener('submit', onActionSubmit);
-    const input = container.querySelector('#action-input');
-    if (input) input.focus();
+// Le journal de partie vit COTE CLIENT : chaque reponse POST /play fournit des entrees
+// HTML a AJOUTER (jamais un remplacement d'ecran), et le journal complet est sauvegarde
+// dans sessionStorage (cle par game_id) pour survivre a un rafraichissement — le cookie
+// de session serveur est trop petit (~4 Ko) pour porter l'historique.
+const game = document.getElementById('game');
+const journal = document.getElementById('journal');
+const form = document.getElementById('action-form');
+const input = document.getElementById('action-input');
+const button = document.getElementById('action-button');
+const storageKey = 'ata-journal-' + game.dataset.gameId;
+
+function setFormMode(mode) {
+    const isAction = mode === 'action';
+    input.style.display = isAction ? '' : 'none';
+    input.required = isAction;   // un champ requis mais cache bloquerait la soumission
+    button.textContent = isAction ? 'Valider' : 'Continuer';
+}
+
+// La narration "en cours" est la derniere entree scene/narration du journal : elle
+// seule porte la classe .current (encadre dore + fondu), le reste est estompe.
+function markCurrent() {
+    journal.querySelectorAll('.entry.current').forEach(function (e) { e.classList.remove('current'); });
+    const candidates = journal.querySelectorAll('.entry-scene, .entry-narration');
+    if (candidates.length) candidates[candidates.length - 1].classList.add('current');
+}
+
+function scrollToEnd() {
+    journal.scrollTop = journal.scrollHeight;
+}
+
+function saveJournal() {
+    try { sessionStorage.setItem(storageKey, journal.innerHTML); } catch (e) { /* stockage plein : tant pis */ }
 }
 
 async function onActionSubmit(event) {
     event.preventDefault();
-    const form = event.target;
-    // IMPORTANT : capturer FormData AVANT de desactiver les champs. Un champ
-    // disabled est automatiquement exclu de FormData (comportement standard du
-    // DOM) — le construire apres desactivation envoie un formulaire vide au
-    // serveur, quel que soit le texte tape par le joueur.
+    // IMPORTANT : capturer FormData AVANT de desactiver les champs. Un champ disabled
+    // est automatiquement exclu de FormData (comportement standard du DOM) — le
+    // construire apres desactivation envoie un formulaire vide au serveur.
     const formData = new FormData(form);
-    const input = form.querySelector('#action-input');
-    const button = form.querySelector('button[type="submit"]');
     const originalLabel = button.textContent;
 
-    if (input) input.disabled = true;
+    input.disabled = true;
     button.disabled = true;
     button.textContent = 'Le Maître du Jeu réfléchit...';
     form.classList.add('thinking');
 
     try {
-        const response = await fetch(form.action, {
-            method: 'POST',
-            body: formData,
-        });
+        const response = await fetch(form.action, { method: 'POST', body: formData });
         const data = await response.json();
 
         if (data.redirect) {
+            sessionStorage.removeItem(storageKey);   // partie terminee : journal purge
             window.location.href = data.redirect;
             return;
         }
 
-        document.getElementById('scene-body').innerHTML = data.html;
-        setupSceneForm();
+        data.entries.forEach(function (html) { journal.insertAdjacentHTML('beforeend', html); });
+        document.getElementById('sidebar').innerHTML = data.panel;
+        setFormMode(data.form);
+        markCurrent();
+        scrollToEnd();
+        saveJournal();
     } catch (err) {
-        if (input) input.disabled = false;
-        button.disabled = false;
         button.textContent = originalLabel;
-        form.classList.remove('thinking');
         alert('Erreur réseau, réessaie : ' + err);
+    } finally {
+        input.disabled = false;
+        button.disabled = false;
+        form.classList.remove('thinking');
+        input.value = '';
+        if (input.style.display !== 'none') input.focus();
     }
 }
 
-document.addEventListener('DOMContentLoaded', setupSceneForm);
+document.addEventListener('DOMContentLoaded', function () {
+    // Restaure le journal complet si le navigateur en a garde un pour cette partie —
+    // sinon on garde l'amorce rendue par le serveur (scene courante + dernier resultat).
+    const saved = sessionStorage.getItem(storageKey);
+    if (saved) journal.innerHTML = saved;
+    setFormMode(game.dataset.formMode);
+    form.addEventListener('submit', onActionSubmit);
+    markCurrent();
+    scrollToEnd();
+    saveJournal();
+});
 </script>
 {% endblock %}
