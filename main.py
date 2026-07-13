@@ -141,10 +141,12 @@ def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: i
     """Resout une tentative d'enigme en tenant le compte des essais rates (champ de
     scene "max_attempts", optionnel — sans lui, l'enigme se retente a l'infini).
     Renvoie (summary, attempts) : le resume de resolve_puzzle enrichi pour la narration
-    (attempts_left, no_match_hint/failure_hint de la scene), avec transition_outcome
-    force a ENIGME_ECHEC_FINAL quand la derniere tentative est epuisee."""
+    (attempts_left, no_match_hint/failure_hint/riddle_master de la scene), avec
+    transition_outcome force a ENIGME_ECHEC_FINAL quand la derniere tentative est
+    epuisee."""
     summary = resolve_puzzle(player, scene, matched_id)
     summary["attempts_left"] = None
+    summary["riddle_master"] = scene.get("riddle_master")
 
     if summary["status"] != "success":
         attempts += 1
@@ -185,6 +187,13 @@ def build_puzzle_context(summary: dict) -> str:
                 lines.append(f"Ce qui se passe : {hint}")
             if summary["item_gained"]:
                 lines.append(f"Objet obtenu : {ITEMS[summary['item_gained']]} — mentionne clairement sa decouverte.")
+        if summary.get("riddle_master"):
+            lines.append(f"Personnage qui a pose l'epreuve : {summary['riddle_master']}")
+            lines.append(
+                "Fais-le reagir dans sa voix a la formulation precise du joueur (ce "
+                "qu'elle montre de lui, comment elle resonne avec l'epreuve) avant de "
+                "decrire la suite."
+            )
     elif summary["status"] == "missing_item":
         lines.append(
             "Issue : l'approche du joueur est la bonne, mais il ne possede pas ce qu'il "
@@ -198,10 +207,23 @@ def build_puzzle_context(summary: dict) -> str:
         lines.append("Issue : l'action du joueur ne debloque pas la situation — ECHEC, sans consequence.")
         if summary.get("no_match_hint"):
             lines.append(f"Ce qui se passe : {summary['no_match_hint']}")
-        lines.append(
-            "Decris la tentative qui ne mene a rien. Ne revele JAMAIS ce qu'il faudrait "
-            "faire a la place, aucun indice."
-        )
+        if summary.get("riddle_master"):
+            lines.append(f"Personnage qui a pose l'epreuve : {summary['riddle_master']}")
+            lines.append(
+                "Fais-le repondre EN PERSONNE, dans sa voix, a la tentative precise du "
+                "joueur. Si c'est une proposition de reponse a l'enigme, il dit ce "
+                "qu'elle lui evoque et en quoi elle ne satisfait pas les termes de son "
+                "enigme — il peut reprendre et confronter les mots deja enonces dans la "
+                "[SITUATION], mais sans apporter AUCUN element nouveau. Si ce n'est pas "
+                "une proposition de reponse, il reagit a ce comportement selon son "
+                "caractere. Ne revele JAMAIS la solution ni aucun indice qui ne figure "
+                "pas deja dans l'enonce de l'enigme."
+            )
+        else:
+            lines.append(
+                "Decris la tentative qui ne mene a rien. Ne revele JAMAIS ce qu'il "
+                "faudrait faire a la place, aucun indice."
+            )
 
     # Essais limites (max_attempts) : informe la narration du compte a rebours, ou de
     # ce qui se produit une fois la derniere tentative epuisee (failure_hint).

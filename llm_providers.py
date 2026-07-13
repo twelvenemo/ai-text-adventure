@@ -607,8 +607,11 @@ _PUZZLE_NARRATIVE_RULES = """2. Le message utilisateur contient [SITUATION], [AC
 
 3. En cas d'ECHEC, ne revele JAMAIS la solution de l'enigme, ni aucun indice sur ce
    qu'il faudrait faire, posseder ou chercher (sauf si le [RESULTAT MECANIQUE] te donne
-   explicitement un element a decrire). Decris seulement la tentative qui ne mene a rien,
-   sans commentaire moqueur ni encouragement appuye.
+   explicitement un element a decrire). Sans autre consigne, decris seulement la
+   tentative qui ne mene a rien, sans commentaire moqueur ni encouragement appuye.
+   Si le [RESULTAT MECANIQUE] decrit le personnage qui a pose l'epreuve, incarne-le :
+   il repond a la tentative PRECISE du joueur, dans sa voix et son caractere — jamais
+   une replique generique qui pourrait s'appliquer a n'importe quelle tentative.
 
 4. Si le [RESULTAT MECANIQUE] indique qu'un objet est obtenu, mentionne clairement sa
    decouverte dans la narration.

@@ -53,6 +53,12 @@ Types de scene (briques reutilisables, adressees par id) :
                   la question).
                 - "failure_hint" : texte factuel pour la narration de la DERNIERE
                   tentative ratee (ce qui se passe ensuite, ex : le gardien attaque).
+                - "riddle_master" : description du personnage qui pose l'epreuve (voix,
+                  caractere). S'il est present, la narration le fait repondre EN
+                  PERSONNE a la tentative precise du joueur — ce que sa proposition
+                  evoque, en quoi elle ne satisfait pas les termes ENONCES de l'enigme
+                  (jamais d'element nouveau : l'anti-fuite tient parce que l'enonce est
+                  public). Sans ce champ, narration d'echec sobre et impersonnelle.
 
 "image" (reserve, toujours None pour l'instant) : emplacement prevu pour une future
 reference d'illustration par scene, quand la surcouche graphique sera ajoutee — avoir
@@ -462,6 +468,14 @@ SCENARIOS = {
                 ),
                 "image": None,
                 "max_attempts": 3,
+                "riddle_master": (
+                    "le gardien du pont, un ogre ancien a la peau grise comme la "
+                    "pierre, qui pose son epreuve aux voyageurs depuis des ages. Voix "
+                    "rocailleuse et lente, phrases courtes. Digne et solennel, sans "
+                    "moquerie ni colere : il pese chaque reponse comme on pese une "
+                    "pierre, et honore l'effort de reflexion meme quand il refuse la "
+                    "reponse."
+                ),
                 "no_match_hint": (
                     "La reponse est fausse. Le gardien secoue lentement sa tete massive "
                     "et sa patience s'amenuise."

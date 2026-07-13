@@ -10,7 +10,7 @@
 | Scènes | 7 (1 narrative, 1 énigme, 2 combats, 3 narrations) |
 | Ennemis | Bandit des trois chemins (90 PV, intermédiaire), **Gardien du pont (200 PV, boss évitable)** |
 | Objets | aucun |
-| Particularités | Première **énigme à essais limités** (`max_attempts: 3`, issue `ECHEC_FINAL`) ; le boss le plus puissant du jeu, mais **évitable** par la bonne réponse ; deux épilogues (sagesse / combat) |
+| Particularités | Première **énigme à essais limités** (`max_attempts: 3`, issue `ECHEC_FINAL`) ; premier usage de **`riddle_master`** (le gardien répond en personne aux propositions, §1.13) ; le boss le plus puissant du jeu, mais **évitable** par la bonne réponse ; deux épilogues (sagesse / combat) |
 
 ## Schéma du graphe
 
@@ -88,6 +88,12 @@ Comportement du compteur :
 - Toute tentative qui ne matche rien — mauvaise réponse, action hors sujet, **ou demande
   d'indice** (le gardien est intraitable) — consomme un essai. « Essais restants : N »
   est affiché, et la narration fait monter la pression (`no_match_hint`).
+- La scène porte un **`riddle_master`** (persona du gardien : voix rocailleuse, digne,
+  pèse chaque réponse, honore l'effort de réflexion) : le gardien **répond en personne à
+  chaque proposition** — ce qu'elle lui évoque, en quoi elle ne satisfait pas les termes
+  énoncés de son énigme (qu'il peut reprendre mot à mot, sans jamais apporter d'élément
+  nouveau). Réaction personnalisée aussi sur la bonne réponse et la dernière tentative
+  (voir REGLES_JEU.md §1.13).
 - Au troisième échec, la narration décrit le gardien qui passe à l'attaque
   (`failure_hint`) et la transition `ECHEC_FINAL` s'applique au « Continuer ».
 - `defier` n'est pas un échec : c'est un choix assumé, narré avec le respect solennel du
