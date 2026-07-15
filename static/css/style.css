@@ -1,14 +1,22 @@
+/* ── Thème « grimoire arcanique » (2026-07-15) ────────────────────────────────
+   Nuit d'encre bleutée, or ancien, magie violette luminescente. L'habillage a
+   changé, pas la mécanique : mêmes classes, même layout, même contrat JS que la
+   refonte « table de jeu » du 2026-07-13. */
+
 :root {
-    --bg: #171310;
-    --panel: #24201a;
-    --border: #6b5636;
-    --text: #e8dcc0;
-    --muted: #a89878;
-    --accent: #c9a24b;
-    --hp: #b23b3b;
-    --stamina: #4b8a3a;
-    --magic: #3a6fa8;
-    --error: #b23b3b;
+    --bg: #0b0c14;
+    --panel: #14141f;
+    --panel-soft: #191a28;
+    --border: #3c3757;
+    --border-gold: #6b5a36;
+    --text: #e6dfcd;
+    --muted: #918cab;
+    --accent: #d4af6f;
+    --arcane: #8f7ff0;
+    --hp: #c14848;
+    --stamina: #5aa060;
+    --magic: #8f7ff0;
+    --error: #d05555;
 }
 
 * {
@@ -20,9 +28,15 @@ html, body {
 }
 
 body {
-    background: var(--bg);
+    /* Nuit arcanique : halo violet au zénith, braise dorée à l'horizon, vignette. */
+    background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(101, 78, 190, 0.18), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 50% 110%, rgba(190, 148, 60, 0.07), transparent 60%),
+        radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.5) 100%),
+        var(--bg);
+    background-attachment: fixed;
     color: var(--text);
-    font-family: "Georgia", "Times New Roman", serif;
+    font-family: "Cormorant Garamond", "EB Garamond", Garamond, "Palatino Linotype", Palatino, Georgia, serif;
     margin: 0;
     padding: 0;
     display: flex;
@@ -72,11 +86,16 @@ body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    background: var(--panel);
-    border: 2px solid var(--border);
-    border-radius: 6px;
-    padding: 16px 20px;
+    background: linear-gradient(180deg, var(--panel-soft), var(--panel) 120px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 111, 0.08),
+        inset 0 0 60px rgba(0, 0, 0, 0.45),
+        0 0 32px rgba(101, 78, 190, 0.10);
+    padding: 18px 24px;
     scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
 }
 
 #sidebar {
@@ -86,6 +105,7 @@ body {
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
 }
 
 /* ── Entrees du journal ──────────────────────────────────────────────────── */
@@ -96,24 +116,38 @@ body {
 
 .entry p {
     margin: 4px 0;
-    line-height: 1.5;
+    line-height: 1.55;
 }
 
 /* Le passe est estompe et legerement reduit ; seule l'entree .current (la narration
-   en cours) est en pleine couleur, avec un lisere dore et un fondu a l'arrivee. */
+   en cours) est en pleine couleur, avec un lisere dore luminescent, une lettrine et
+   un fondu a l'arrivee. */
 .entry-scene,
 .entry-narration {
-    color: var(--muted);
-    font-size: 0.95em;
+    color: #767093;
+    font-size: 0.98em;
 }
 
 .entry.current {
-    color: var(--text);
-    font-size: 1.05em;
-    border-left: 3px solid var(--accent);
-    padding-left: 14px;
-    margin: 16px 0;
-    animation: entry-fade-in 0.6s ease-out;
+    color: #f2ecdb;
+    font-size: 1.12em;
+    border-left: 2px solid var(--accent);
+    padding-left: 16px;
+    margin: 18px 0;
+    animation: entry-fade-in 0.7s ease-out;
+    box-shadow: -10px 0 24px -14px rgba(212, 175, 111, 0.55);
+    text-shadow: 0 0 14px rgba(212, 175, 111, 0.10);
+}
+
+/* Lettrine d'enluminure sur la narration vivante — elle s'efface avec le passe
+   (markCurrent retire .current), comme une encre qui perd son eclat. */
+.entry.current p:first-of-type::first-letter {
+    float: left;
+    font-size: 2.9em;
+    line-height: 0.8;
+    padding: 4px 8px 0 0;
+    color: var(--accent);
+    text-shadow: 0 0 12px rgba(212, 175, 111, 0.45);
 }
 
 @keyframes entry-fade-in {
@@ -126,13 +160,20 @@ body {
     font-style: italic;
 }
 
+.entry-action p::before {
+    content: "";
+    display: inline-block;
+    width: 0.6em;
+}
+
 .entry-result p {
     color: var(--muted);
     font-size: 0.82em;
+    letter-spacing: 0.03em;
 }
 
-.entry-result.reward p { color: var(--stamina); }
-.entry-result.penalty p { color: var(--hp); }
+.entry-result.reward p { color: var(--stamina); text-shadow: 0 0 10px rgba(90, 160, 96, 0.35); }
+.entry-result.penalty p { color: var(--hp); text-shadow: 0 0 10px rgba(193, 72, 72, 0.35); }
 
 .entry-error p {
     color: var(--error);
@@ -146,25 +187,39 @@ body {
     font-style: italic;
 }
 
+/* Separateur entre scenes : un astre entre deux filets qui s'evanouissent. */
 .entry-divider {
-    text-align: center;
-    color: var(--border);
-    letter-spacing: 8px;
-    margin: 20px 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--border-gold);
+    text-shadow: 0 0 10px rgba(212, 175, 111, 0.4);
+    letter-spacing: 0;
+    margin: 24px 0;
     user-select: none;
 }
 
-/* Illustrations du livre : l'image epique d'ouverture du scenario et les issues de
-   combat — pleine largeur du journal, comme une planche illustree. */
+.entry-divider::before,
+.entry-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(212, 175, 111, 0.35), transparent);
+}
+
+/* Illustrations du livre : planches peintes pleine largeur, cadre d'or ancien et
+   halo arcanique — plus de rendu pixelise, place a la peinture epique. */
 .entry-image img {
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    border: 3px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--border-gold);
+    outline: 1px solid rgba(212, 175, 111, 0.18);
+    outline-offset: 3px;
+    border-radius: 3px;
     display: block;
+    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55), 0 0 22px rgba(101, 78, 190, 0.12);
+    margin: 6px 0;
 }
 
 /* ── Fiche laterale ──────────────────────────────────────────────────────── */
@@ -175,32 +230,39 @@ body {
 }
 
 .side-title h1 {
-    font-size: 1em;
+    font-size: 1.05em;
     margin: 2px 0;
     text-align: center;
 }
 
 .side-heading {
-    font-family: "Trebuchet MS", sans-serif;
-    font-size: 0.8em;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.82em;
+    font-variant: small-caps;
+    letter-spacing: 0.22em;
     color: var(--accent);
     margin-bottom: 6px;
+    text-shadow: 0 0 12px rgba(212, 175, 111, 0.25);
 }
 
 #sidebar .gauge {
-    margin: 6px 0;
+    margin: 7px 0;
 }
 
 .inventory-list {
     margin: 0;
-    padding-left: 18px;
-    font-size: 0.9em;
+    padding-left: 4px;
+    font-size: 0.92em;
+    list-style: none;
 }
 
 .inventory-list li {
     margin: 3px 0;
+}
+
+.inventory-list li::before {
+    content: "✦ ";
+    color: var(--arcane);
+    font-size: 0.8em;
 }
 
 .quit-form {
@@ -230,10 +292,13 @@ body {
 }
 
 h1, h2 {
-    font-family: "Trebuchet MS", sans-serif;
-    letter-spacing: 0.03em;
+    font-family: inherit;
+    font-variant: small-caps;
+    font-weight: 600;
+    letter-spacing: 0.12em;
     color: var(--accent);
     text-align: center;
+    text-shadow: 0 0 18px rgba(212, 175, 111, 0.35);
 }
 
 .page.scene-page h1 {
@@ -242,40 +307,61 @@ h1, h2 {
 }
 
 .panel {
-    background: var(--panel);
-    border: 2px solid var(--border);
-    border-radius: 6px;
+    background: linear-gradient(180deg, var(--panel-soft), var(--panel));
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 111, 0.07),
+        0 4px 18px rgba(0, 0, 0, 0.35);
     padding: 10px 16px;
     margin-bottom: 16px;
 }
 
 .narrative-text {
     font-size: 1.05em;
-    line-height: 1.4;
+    line-height: 1.45;
     margin: 6px 0;
 }
 
+/* ── Jauges : des fioles d'essence luminescente ──────────────────────────── */
+
 .gauge-label {
-    font-size: 0.8em;
+    font-size: 0.78em;
+    font-variant: small-caps;
+    letter-spacing: 0.08em;
     color: var(--muted);
-    margin-bottom: 2px;
+    margin-bottom: 3px;
 }
 
 .gauge-bar {
-    background: #000;
+    background: rgba(0, 0, 0, 0.55);
     border: 1px solid var(--border);
-    border-radius: 3px;
-    height: 9px;
+    border-radius: 6px;
+    height: 10px;
     overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 .gauge-fill {
     height: 100%;
+    border-radius: 5px;
+    transition: width 0.5s ease;
 }
 
-.gauge-fill.hp { background: var(--hp); }
-.gauge-fill.stamina { background: var(--stamina); }
-.gauge-fill.magic { background: var(--magic); }
+.gauge-fill.hp {
+    background: linear-gradient(90deg, #7e2c2c, var(--hp));
+    box-shadow: 0 0 8px rgba(193, 72, 72, 0.65);
+}
+
+.gauge-fill.stamina {
+    background: linear-gradient(90deg, #33643c, var(--stamina));
+    box-shadow: 0 0 8px rgba(90, 160, 96, 0.55);
+}
+
+.gauge-fill.magic {
+    background: linear-gradient(90deg, #4c3fa3, var(--magic));
+    box-shadow: 0 0 10px rgba(143, 127, 240, 0.75);
+}
 
 .inventory-empty {
     color: var(--muted);
@@ -283,14 +369,24 @@ h1, h2 {
 }
 
 .enemy-panel {
-    border-color: var(--hp);
+    border-color: rgba(193, 72, 72, 0.65);
+    box-shadow:
+        inset 0 0 0 1px rgba(193, 72, 72, 0.12),
+        0 0 22px rgba(193, 72, 72, 0.14);
     padding-bottom: 6px;
 }
+
+.enemy-panel .side-heading {
+    color: var(--hp);
+    text-shadow: 0 0 12px rgba(193, 72, 72, 0.4);
+}
+
+/* ── Formulaires ─────────────────────────────────────────────────────────── */
 
 form.action-form {
     display: flex;
     gap: 8px;
-    margin-top: 4px;
+    margin-top: 6px;
 }
 
 form.action-form.thinking {
@@ -305,13 +401,25 @@ form.action-form.thinking button {
 
 input[type="text"] {
     flex: 1;
-    background: #100d0a;
-    border: 2px solid var(--border);
-    border-radius: 4px;
+    background: rgba(6, 6, 12, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 6px;
     color: var(--text);
-    padding: 10px 12px;
-    font-size: 1em;
+    padding: 10px 14px;
+    font-size: 1.05em;
     font-family: inherit;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+input[type="text"]:focus {
+    outline: none;
+    border-color: var(--arcane);
+    box-shadow: 0 0 14px rgba(143, 127, 240, 0.35);
+}
+
+input[type="text"]::placeholder {
+    color: rgba(145, 140, 171, 0.6);
+    font-style: italic;
 }
 
 input[type="text"]:disabled,
@@ -320,59 +428,97 @@ button:disabled {
 }
 
 button {
-    background: var(--accent);
-    color: #1a1408;
-    border: none;
-    border-radius: 4px;
-    padding: 10px 18px;
+    background: linear-gradient(180deg, #e0bd7e, #b28a4a);
+    color: #171004;
+    border: 1px solid rgba(212, 175, 111, 0.5);
+    border-radius: 6px;
+    padding: 10px 20px;
     font-size: 1em;
+    font-family: inherit;
+    font-variant: small-caps;
+    letter-spacing: 0.08em;
     font-weight: bold;
     cursor: pointer;
+    transition: box-shadow 0.25s ease, filter 0.25s ease;
 }
 
 button:hover:not(:disabled) {
-    filter: brightness(1.1);
+    filter: brightness(1.08);
+    box-shadow: 0 0 16px rgba(212, 175, 111, 0.45);
 }
 
 button.secondary {
     background: transparent;
     color: var(--muted);
-    border: 2px solid var(--border);
-    padding: 6px 12px;
+    border: 1px solid var(--border);
+    padding: 6px 14px;
 }
+
+button.secondary:hover:not(:disabled) {
+    box-shadow: 0 0 12px rgba(101, 78, 190, 0.3);
+    color: var(--text);
+}
+
+/* ── Menu des scenarios : des couvertures de grimoire ────────────────────── */
 
 .menu-list {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 22px;
+}
+
+.menu-entry {
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.menu-entry:hover {
+    transform: translateY(-3px);
+    border-color: rgba(212, 175, 111, 0.45);
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 111, 0.1),
+        0 10px 30px rgba(0, 0, 0, 0.5),
+        0 0 26px rgba(101, 78, 190, 0.18);
 }
 
 .menu-entry img {
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    image-rendering: pixelated;
-    border: 3px solid var(--border);
-    border-radius: 4px;
+    border: 1px solid var(--border-gold);
+    outline: 1px solid rgba(212, 175, 111, 0.18);
+    outline-offset: 3px;
+    border-radius: 3px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
 
 footer {
     text-align: center;
-    color: var(--muted);
+    color: rgba(145, 140, 171, 0.55);
     font-size: 0.75em;
+    font-variant: small-caps;
+    letter-spacing: 0.2em;
     margin-top: 16px;
 }
 
 a.button-link {
     display: inline-block;
-    background: var(--accent);
-    color: #1a1408;
-    border-radius: 4px;
-    padding: 10px 18px;
+    background: linear-gradient(180deg, #e0bd7e, #b28a4a);
+    color: #171004;
+    border: 1px solid rgba(212, 175, 111, 0.5);
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-variant: small-caps;
+    letter-spacing: 0.08em;
     font-weight: bold;
     text-decoration: none;
+    transition: box-shadow 0.25s ease, filter 0.25s ease;
 }
 
-.end-victoire { color: var(--stamina); }
-.end-defaite { color: var(--hp); }
+a.button-link:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 0 16px rgba(212, 175, 111, 0.45);
+}
+
+.end-victoire { color: var(--stamina); text-shadow: 0 0 24px rgba(90, 160, 96, 0.5); }
+.end-defaite { color: var(--hp); text-shadow: 0 0 24px rgba(193, 72, 72, 0.5); }
 .end-fuite { color: var(--muted); }
