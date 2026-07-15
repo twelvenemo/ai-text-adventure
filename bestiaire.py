@@ -147,6 +147,31 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    "dernier_archiviste": {
+        "name": "Dernier Archiviste",
+        "intro": (
+            "Le Dernier Archiviste se leve d'entre les steles, silhouette spectrale "
+            "drapee de robes d'erudit, deux braises pales en guise de regard."
+        ),
+        "personality": (
+            "erudit et las — spectre digne du dernier maitre d'un ordre efface par "
+            "les siecles, parle d'une voix posee et cite les preceptes de son ordre ; "
+            "combat par serment, sans haine, avec la precision d'un maitre d'armes "
+            "qui a eu des siecles pour s'exercer ; sa trame spectrale n'offre aucune "
+            "prise — nul organe, nul talisman, nul point faible a exploiter, seule "
+            "l'usure peut en venir a bout ; devient d'une froideur cinglante quand il "
+            "est serieusement blesse"
+        ),
+        # Pas de "finisher" : troisieme boss du jeu (lantre_du_golem), un dur a
+        # cuire sans faille — sa voie intelligente est l'enigme du temps (le combat
+        # est evitable). Calibre par simulation (2026-07-15).
+        "max_hp": 190,
+        "max_stamina": 40,
+        "max_magic": 90,
+        "attack": (22, 34),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
     "doyenne_des_profondeurs": {
         "name": "Doyenne des profondeurs",
         "intro": (

@@ -6,13 +6,14 @@ Direction « peu d'images » (2026-07-15) : **trois planches par scénario**, ri
    entrée du journal. C'est la vitrine du scénario : la seule image générée et servie
    en haute définition.
 2. **Réussite** — affichée sur la scène d'épilogue, quand le scénario est terminé avec
-   succès. (`lembuscade_du_pont` et `les_cavernes_oubliees` ont deux épilogues chacun
-   — sagesse / combat —, donc deux images de réussite.)
+   succès. (Les scénarios refondus sur le modèle du pont — `lembuscade_du_pont`,
+   `les_cavernes_oubliees`, `lantre_du_golem` — ont deux épilogues chacun, sagesse /
+   combat, donc deux images de réussite.)
 3. **Mort** — affichée à la défaite (PV à 0), quelle que soit la scène. Une par
    scénario, ancrée dans son décor. Remplace les anciennes images de mort par ennemi
    (`static/images/enemies/*_mort.png`) et `hero_mort.png`.
 
-**14 images au total.** Les prompts des anciennes scènes intermédiaires et des morts
+**15 images au total.** Les prompts des anciennes scènes intermédiaires et des morts
 par ennemi ont été retirés (les fichiers existants sur disque ne sont plus affichés).
 Plus besoin de `generate_placeholders.py` : une image absente n'affiche simplement rien
 (`static_url_if_exists()`).
@@ -28,7 +29,7 @@ compris les intros déjà en place (mélanger pixel art et peinture épique jure
 
 - **Générateur : Nano Banana Pro** (Gemini 3 Pro Image) de préférence — sortie native
   2K/4K, ratio 16:9 réglable à part, et surtout **image de référence** : générer
-  d'abord l'intro des Cavernes Oubliées, puis la passer en référence de style aux 13
+  d'abord l'intro des Cavernes Oubliées, puis la passer en référence de style aux 14
   autres générations pour verrouiller la cohérence visuelle. Le Nano Banana standard
   convient aussi pour les images de réussite/mort (servies en petit).
 - **Intro HD** : générer en **16:9, 2K** (ex. 2048×1152), servir en 1920×1080.
@@ -84,17 +85,22 @@ compris les intros déjà en place (mélanger pixel art et peinture épique jure
 
 ## Scénario : `lantre_du_golem`
 
-**Descripteurs récurrents** : temple — `a sunken ancient temple with damp moss-covered stone walls, cracked pillars, shallow standing water, shafts of pale light from above` ; golem — `a towering stone golem with glowing cracks of light across its rocky body`.
+**Descripteurs récurrents** : temple — `a sunken ancient temple with damp moss-covered stone walls, cracked pillars, shallow standing water, shafts of pale light from above` ; golem — `a towering stone golem with glowing cracks of light across its rocky body` ; Archiviste — `a solemn spectral archivist, translucent ghost of an elderly scholar in flowing archivist robes, two pale ember-like eyes, surrounded by engraved memorial stelae with half-erased names`.
 
 ### Intro épique HD
 `(static/images/lantre_du_golem/intro.png)`
 
 > Epic key art, dramatic sense of scale: a lone hooded adventurer in worn leather armor, carrying a lit torch in one hand and a short sword in the other, silhouetted at the top of a long flight of worn wet stone steps plunging down into a sunken ancient temple, colossal cracked pillars and moss-covered stone walls, shafts of pale light piercing the gloom from openings above, shallow standing water reflecting the torchlight far below, sense of forgotten history and a slumbering guardian. Epic high-fantasy digital painting in the style of classic Dungeons & Dragons rulebook cover art, dramatic cinematic lighting, painterly detail, rich textures, atmospheric depth and grand sense of scale, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
 
-### Réussite
-`(static/images/lantre_du_golem/epilogue.png)`
+### Réussite — voie de la sagesse
+`(static/images/lantre_du_golem/epilogue_sagesse.png)`
 
-> The shattered remains of a towering stone golem scattered across the central chamber of a sunken ancient temple, glowing cracks in the broken rocky chunks fading to darkness, a mysterious ancient artifact resting on a pedestal bathed in a shaft of pale light, a lone hooded adventurer in worn leather armor approaching it reverently, dust settling, calm victorious mood of a secret finally uncovered. Epic high-fantasy digital painting in the style of classic Dungeons & Dragons rulebook cover art, dramatic cinematic lighting, painterly detail, rich textures, atmospheric depth and grand sense of scale, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+> A solemn spectral archivist, translucent ghost of an elderly scholar in flowing archivist robes with two pale ember-like eyes, bowing ceremoniously and gently dissolving into motes of pale light among engraved memorial stelae with half-erased names, a lone hooded adventurer in worn leather armor holding an open small stone casket glowing softly, deep crypt chamber beneath a sunken ancient temple, mood of a centuries-old oath finally fulfilled and wisdom rewarded. Epic high-fantasy digital painting in the style of classic Dungeons & Dragons rulebook cover art, dramatic cinematic lighting, painterly detail, rich textures, atmospheric depth and grand sense of scale, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
+
+### Réussite — voie du combat
+`(static/images/lantre_du_golem/epilogue_combat.png)`
+
+> The fading wisps of a defeated spectral archivist scattering like parchment dust among engraved memorial stelae in a deep crypt beneath a sunken ancient temple, a battered lone hooded adventurer in worn leather armor opening a small stone casket glowing softly on a bare altar, heavy silence, cold pale light, mood of a hard-won pyrrhic victory over the last memory of a vanished order. Epic high-fantasy digital painting in the style of classic Dungeons & Dragons rulebook cover art, dramatic cinematic lighting, painterly detail, rich textures, atmospheric depth and grand sense of scale, no text, no UI elements, no watermark, 16:9 widescreen cinematic composition.
 
 ### Mort
 `(static/images/lantre_du_golem/mort.png)`

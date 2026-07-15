@@ -494,9 +494,13 @@ SCENARIOS = {
             },
             "couloir_effondre": {
                 "type": "narrative",
+                # "La pierre lasse, rongee par un ennemi patient" : premier indice de
+                # l'enigme du temps (epreuve_de_larchiviste) — l'indice est dans le decor.
                 "text": (
                     "Le couloir menant au temple s'est partiellement effondre. Il faut trouver "
-                    "un chemin a travers les gravats sans se retrouver bloque ni se blesser."
+                    "un chemin a travers les gravats sans se retrouver bloque ni se blesser — "
+                    "la pierre elle-meme semble lasse, rongee par un ennemi invisible et "
+                    "patient."
                 ),
                 "resolution": "jugement",
                 "image": None,
@@ -505,26 +509,53 @@ SCENARIOS = {
                 "transitions": {"REUSSITE": "porte", "PARTIEL": "porte", "ECHEC": "porte"},
             },
             "porte": {
-                "type": "narrative",
+                # Enigme deterministe (etait un simple jugement avant la refonte
+                # 2026-07-15) : deux voies assumees — la methode ou la force — et le
+                # deuxieme indice du temps (les symboles a demi effaces par les ages).
+                "type": "enigme",
                 "text": (
-                    "Une porte de pierre gravee de symboles anciens se dresse devant vous. "
-                    "Un mecanisme semble pouvoir l'ouvrir, ou la forcer."
+                    "Une porte de pierre gravee de symboles anciens, a demi effaces par les "
+                    "ages, se dresse devant vous. En son centre, un mecanisme de disques "
+                    "croutes de calcaire semble attendre une main attentive — a moins de "
+                    "passer en force."
                 ),
-                "resolution": "jugement",
                 "image": None,
-                "reward": {"resource": "stamina", "amount": 15},
-                "penalty": {"amount": 10},
+                "triggers": [
+                    {
+                        "id": "actionner_mecanisme",
+                        "match": (
+                            "examiner, nettoyer, aligner ou actionner avec soin le mecanisme, "
+                            "les disques ou les symboles de la porte"
+                        ),
+                        "outcome_hint": (
+                            "Les disques pivotent un a un sous les doigts du joueur, le "
+                            "calcaire cede en fine poussiere, et la porte s'ouvre sans un "
+                            "bruit sur les tenebres du temple."
+                        ),
+                    },
+                    {
+                        "id": "forcer",
+                        "match": (
+                            "forcer, defoncer, briser ou fracasser la porte ou son mecanisme "
+                            "par la force brute ou la magie"
+                        ),
+                        "outcome_hint": (
+                            "La porte cede dans un fracas de pierre brisee qui roule sous "
+                            "les voutes du temple — quelque chose, dans les profondeurs, "
+                            "l'a entendu."
+                        ),
+                    },
+                ],
                 "transitions": {
-                    "REUSSITE": "golem",
-                    "PARTIEL": "golem",
-                    "ECHEC": "golem_embuscade",
+                    "actionner_mecanisme": "golem",
+                    "forcer": "golem_embuscade",
                 },
             },
             "golem": {
                 "type": "combat",
                 "enemy_key": "golem_de_pierre",
                 "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "sanctuaire", "flee": END_FLEE},
             },
             "golem_embuscade": {
                 "type": "combat",
@@ -535,14 +566,120 @@ SCENARIOS = {
                     "Sur son front, une rune gravee s'embrase, battant comme un coeur affole."
                 ),
                 "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "sanctuaire", "flee": END_FLEE},
             },
-            "epilogue": {
+            "sanctuaire": {
+                "type": "narration",
+                # Dernier indice du temps avant l'epreuve : les noms polis par une
+                # main invisible et patiente.
+                "text": (
+                    "Le golem s'effondre dans un dernier grincement de pierre. Derriere lui, "
+                    "un escalier etroit descend au coeur du temple et debouche dans une "
+                    "crypte aux murs couverts de noms graves en colonnes — des generations "
+                    "entieres de l'ordre disparu. La plupart des noms sont a demi effaces, "
+                    "comme polis par une main invisible et patiente. Au centre, sur un autel "
+                    "nu, repose un coffret de pierre : le secret que vous etes venu chercher."
+                ),
+                "image": None,
+                "transitions": {"continue": "epreuve_de_larchiviste"},
+            },
+            "epreuve_de_larchiviste": {
+                "type": "enigme",
+                "text": (
+                    "Entre vous et le coffret, l'air se condense : une silhouette spectrale "
+                    "se leve d'entre les steles, drapee de robes d'erudit, deux braises "
+                    "pales en guise de regard. 'Je suis le dernier archiviste de cet ordre, "
+                    "voyageur, et mon serment m'a survecu. Nul n'emporte notre secret sans "
+                    "repondre a mon epreuve. Ecoute : sans dents je ronge la pierre, sans "
+                    "mains j'efface les noms, sans jambes je ne m'arrete jamais ; nul ne "
+                    "m'a jamais vu passer, et pourtant tout ce que tu vois ici est mon "
+                    "oeuvre. Qui suis-je ? Tu as trois chances.'"
+                ),
+                "image": None,
+                "max_attempts": 3,
+                "riddle_master": (
+                    "le Dernier Archiviste, spectre du dernier maitre d'un ordre efface "
+                    "par les siecles, qui garde le secret de l'ordre par serment. Voix "
+                    "posee d'erudit, las mais digne ; il pese chaque reponse comme on "
+                    "pese un manuscrit, honore la reflexion et meprise la precipitation."
+                ),
+                "no_match_hint": (
+                    "La reponse est fausse. L'Archiviste ferme les yeux un instant, comme "
+                    "decu, et les braises pales de son regard se font plus froides."
+                ),
+                "failure_hint": (
+                    "C'etait la derniere chance : l'Archiviste se redresse de toute sa "
+                    "hauteur, et sa silhouette spectrale s'embrase d'une lumiere froide "
+                    "qui fait trembler les steles."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "repondre a l'enigme : le temps, les siecles, les annees, les "
+                            "ages qui passent"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne reponse : le temps, celui-la meme qui a "
+                            "effondre le couloir, ronge la pierre, efface les symboles de "
+                            "la porte et poli les noms des steles. L'Archiviste s'incline "
+                            "et s'ecarte du coffret."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer l'archiviste, refuser son epreuve ou se jeter sur le "
+                            "coffret sans repondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'epreuve : l'Archiviste soupire — 'Ainsi "
+                            "soit-il' — et sa silhouette spectrale se dresse entre les "
+                            "steles, aureolee d'une lumiere froide."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "archiviste_combat",
+                    "ECHEC_FINAL": "archiviste_combat",
+                },
+            },
+            "archiviste_combat": {
+                "type": "combat",
+                "enemy_key": "dernier_archiviste",
+                "intro_override": (
+                    "Le Dernier Archiviste s'avance entre les steles, et le froid des "
+                    "siecles descend sur la crypte. Le spectre ne montre ni haine ni "
+                    "plaisir : seulement le devoir d'un serment qui a survecu a la mort "
+                    "elle-meme."
+                ),
+                "image": None,
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
                 "type": "narration",
                 "text": (
-                    "Le golem s'effondre dans un dernier grincement de pierre. Au centre du "
-                    "temple, le secret de l'ordre disparu vous attend enfin, intact apres "
-                    "toutes ces siecles de silence."
+                    "L'Archiviste s'ecarte du coffret et s'incline avec une lenteur "
+                    "ceremonieuse. 'Le temps a eu raison de mon ordre, voyageur, mais il "
+                    "ne peut rien contre ceux qui savent le regarder en face. Emporte "
+                    "notre secret — il est desormais ta charge.' Le coffret de pierre "
+                    "s'ouvre sous vos doigts, et le secret de l'ordre disparu est enfin "
+                    "votre. Derriere vous, le spectre se dissout doucement parmi les noms "
+                    "des siens, son serment enfin accompli."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
+                "type": "narration",
+                "text": (
+                    "La silhouette de l'Archiviste se disperse en volutes pales qui "
+                    "retombent parmi les steles comme une poussiere de parchemin. Le "
+                    "coffret de pierre s'ouvre sous vos doigts : le secret de l'ordre "
+                    "disparu est enfin votre — mais dans le silence de la crypte, vous ne "
+                    "pouvez vous defaire du sentiment d'avoir eteint la derniere memoire "
+                    "d'un monde."
                 ),
                 "image": None,
                 "transitions": {"continue": END_VICTORY},
