@@ -68,6 +68,46 @@ CLASSIFICATION_SCHEMA = {
     "required": ["action_category", "roll_outcome", "intensity", "resource_type"],
 }
 
+# Mises a mort du bestiaire (finishers) : la faille cachee d'un ennemi, definie dans
+# bestiaire.py, qui l'abat sur-le-champ si l'action du joueur l'accomplit. Meme patron
+# anti-fuite que les enigmes : seul l'appel de classification voit la description de
+# la mise a mort (injectee dans une COPIE du dernier message, jamais dans l'historique),
+# le matching est semantique, la resolution appartient au code (combat.resolve_finisher).
+FINISHER_NO_MATCH = "AUCUN"
+
+
+def build_classification_schema(finisher: dict = None) -> dict:
+    """Schema de classification de combat, etendu du champ "matched_finisher" quand
+    l'ennemi de la scene porte une mise a mort — l'enum ne contient que l'id de sa
+    faille + AUCUN, le LLM ne peut structurellement rien matcher d'autre."""
+    if not finisher:
+        return CLASSIFICATION_SCHEMA
+    schema = {
+        "type": "object",
+        "properties": dict(CLASSIFICATION_SCHEMA["properties"]),
+        "required": CLASSIFICATION_SCHEMA["required"] + ["matched_finisher"],
+    }
+    schema["properties"]["matched_finisher"] = {
+        "type": "string",
+        "enum": [finisher["id"], FINISHER_NO_MATCH],
+        "description": (
+            "L'id de la mise a mort ([MISE A MORT POSSIBLE] du message) si l'action du "
+            "joueur l'accomplit concretement, AUCUN sinon."
+        ),
+    }
+    return schema
+
+
+def _inject_finisher_context(messages: list, finisher: dict) -> list:
+    """Renvoie une copie de messages avec le bloc [MISE A MORT POSSIBLE] ajoute au
+    dernier message utilisateur — l'original reste intact : l'historique de
+    conversation conserve ne contient jamais la description de la faille (anti-fuite,
+    l'appel de narration relit cet historique)."""
+    last = messages[-1]
+    block = f"\n[MISE A MORT POSSIBLE]\n- {finisher['id']} : {finisher['description']}"
+    return messages[:-1] + [{"role": last["role"], "content": last["content"] + block}]
+
+
 CLASSIFICATION_TOOL_NAME = "classify_combat_action"
 CLASSIFICATION_TOOL_DESCRIPTION = (
     "Classifie l'action du joueur en combat (categorie, intensite, jet, ressource). "
@@ -102,7 +142,17 @@ _CLASSIFICATION_RULES = """2. Classe l'action du joueur dans EXACTEMENT une des 
 
 7. Ne calcule JAMAIS de PV, d'endurance ou de magie toi-meme : le code applique seul
    les degats et gere les jauges a partir de action_category, roll_outcome, intensity
-   et resource_type."""
+   et resource_type.
+
+8. Si le message contient un bloc [MISE A MORT POSSIBLE] ("id : description"), compare
+   l'action du joueur a cette description et reponds dans "matched_finisher" : l'id si
+   l'action du joueur ACCOMPLIT CONCRETEMENT ce que decrit la mise a mort, avec le
+   moyen decrit (peu importe la formulation, les synonymes ou le style — seul compte
+   le sens) ; AUCUN sinon. Une intention vague, une action seulement voisine, ou un
+   moyen different de celui decrit = AUCUN. Tu ne juges JAMAIS si une autre action
+   "meriterait" d'achever l'ennemi : les mises a mort appartiennent au code du jeu.
+   Classe quand meme l'action normalement (categories des regles precedentes) — si la
+   mise a mort correspond, le code du jeu l'applique et ignore le reste."""
 
 CLASSIFICATION_SYSTEM_PROMPT = (
     """Tu es le Maitre du Jeu (Game Master) d'un jeu de role textuel de combat.
@@ -131,7 +181,8 @@ REGLES STRICTES (a respecter sans exception) :
     + _CLASSIFICATION_RULES
     + """
 
-FORMAT DE SORTIE ATTENDU (exactement ces cles, rien d'autre) :
+FORMAT DE SORTIE ATTENDU (exactement ces cles, rien d'autre ; ajoute la cle
+"matched_finisher" UNIQUEMENT si le message contient un bloc [MISE A MORT POSSIBLE]) :
 {"action_category": "...", "intensity": "...", "resource_type": "...", "roll_outcome": "..."}
 
 EXEMPLES (few-shot) :
@@ -186,6 +237,9 @@ REGLES STRICTES (a respecter sans exception) :
    - Degats infliges = 0 : le joueur n'a PAS touche l'ennemi.
    - Degats subis = 0 : le joueur n'a PAS ete touche.
    - Combat en cours : les deux camps sont encore debout, le combat continue.
+   - "Mise a mort executee" : c'est LA maniere exacte dont l'ennemi tombe — mets-la
+     en scene fidelement, c'est le moment de gloire du joueur qui a perce la faille
+     de la creature.
 
 3. Calibre l'intensite dramatique de ta narration sur la severite reelle du coup :
    - Une egratignure ou un coup modere merite une description sobre et concise.
@@ -227,6 +281,8 @@ REGLES STRICTES (a respecter sans exception) :
    - Issue FUITE : decris le joueur qui fuit avec succes.
    - Degats infliges = 0 : l'ennemi n'a pas ete touche.
    - Degats subis = 0 : le joueur n'a pas ete touche.
+   - "Mise a mort executee" : c'est LA maniere exacte dont l'ennemi tombe — mets-la
+     en scene fidelement.
 
 3. Calibre l'intensite dramatique sur la severite du coup : une egratignure merite une
    description sobre, un coup devastateur merite une description ample et visceral.
@@ -330,6 +386,9 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
 
     if resolution.get("resource_note"):
         lines.append(f"Note : {resolution['resource_note']}")
+
+    if resolution.get("finisher_hint"):
+        lines.append(f"Mise a mort executee : {resolution['finisher_hint']}")
 
     trigger = resolution["next_scene_trigger"]
     if trigger == "victory":
@@ -661,10 +720,15 @@ FORMAT DE SORTIE ATTENDU :
 
 class LLMProvider(ABC):
     @abstractmethod
-    def get_action_classification(self, messages: list) -> dict:
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
         """Classification d'un tour de combat (sans narration).
         messages : liste de {"role": "user"|"assistant", "content": str}.
-        Retourne : {action_category, roll_outcome, intensity, resource_type}."""
+        finisher : mise a mort du bestiaire de l'ennemi ({id, description, ...}) ou
+        None — si presente, sa description est injectee dans une copie du dernier
+        message (jamais dans l'historique, anti-fuite) et le schema gagne le champ
+        "matched_finisher" (enum : id + AUCUN).
+        Retourne : {action_category, roll_outcome, intensity, resource_type
+        [, matched_finisher]}."""
         raise NotImplementedError
 
     @abstractmethod
@@ -730,10 +794,13 @@ class AnthropicProvider(LLMProvider):
                 return block.input
         raise RuntimeError("Anthropic n'a retourne aucun appel d'outil.")
 
-    def get_action_classification(self, messages: list) -> dict:
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
+        if finisher:
+            messages = _inject_finisher_context(messages, finisher)
         return self._call_tool(
             messages, CLASSIFICATION_SYSTEM_PROMPT,
-            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
+            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION,
+            build_classification_schema(finisher),
         )
 
     def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
@@ -792,10 +859,13 @@ class OpenAIProvider(LLMProvider):
             raise RuntimeError("OpenAI n'a retourne aucun appel d'outil.")
         return json.loads(tool_calls[0].function.arguments)
 
-    def get_action_classification(self, messages: list) -> dict:
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
+        if finisher:
+            messages = _inject_finisher_context(messages, finisher)
         return self._call_tool(
             messages, CLASSIFICATION_SYSTEM_PROMPT,
-            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
+            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION,
+            build_classification_schema(finisher),
         )
 
     def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
@@ -881,8 +951,16 @@ class OllamaProvider(OpenAIProvider):
             raise RuntimeError("Ollama n'a retourne aucun contenu.")
         return json.loads(_strip_json_fencing(content))
 
-    def get_action_classification(self, messages: list) -> dict:
-        return self._call_json_mode(messages, CLASSIFICATION_SYSTEM_PROMPT_JSON_MODE)
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
+        if finisher:
+            messages = _inject_finisher_context(messages, finisher)
+        result = self._call_json_mode(messages, CLASSIFICATION_SYSTEM_PROMPT_JSON_MODE)
+        # Pas de schema force en mode JSON : un petit modele local peut halluciner un
+        # id inexistant ou omettre la cle — rabattu sur AUCUN (jamais de mise a mort
+        # par accident).
+        if finisher and result.get("matched_finisher") != finisher["id"]:
+            result["matched_finisher"] = FINISHER_NO_MATCH
+        return result
 
     def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._call_json_mode(
@@ -952,10 +1030,13 @@ class GeminiProvider(LLMProvider):
                 return dict(part.function_call.args)
         raise RuntimeError("Gemini n'a retourne aucun appel de fonction.")
 
-    def get_action_classification(self, messages: list) -> dict:
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
+        if finisher:
+            messages = _inject_finisher_context(messages, finisher)
         return self._call_tool(
             messages, CLASSIFICATION_SYSTEM_PROMPT,
-            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION, CLASSIFICATION_SCHEMA,
+            CLASSIFICATION_TOOL_NAME, CLASSIFICATION_TOOL_DESCRIPTION,
+            build_classification_schema(finisher),
         )
 
     def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
@@ -1154,8 +1235,8 @@ class FallbackProvider(LLMProvider):
             return result
         raise AllProvidersExhaustedError(self.status())
 
-    def get_action_classification(self, messages: list) -> dict:
-        return self._try_in_order(lambda p: p.get_action_classification(messages))
+    def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
+        return self._try_in_order(lambda p: p.get_action_classification(messages, finisher=finisher))
 
     def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
         return self._try_in_order(lambda p: p.get_action_narrative(messages, classification, resolution, enemy, player))

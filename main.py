@@ -15,7 +15,7 @@ import random
 from dotenv import load_dotenv
 
 from bestiaire import BESTIARY, make_enemy
-from combat import resolve_action
+from combat import resolve_action, resolve_finisher
 from llm_providers import get_provider
 from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ENIGME_ECHEC_FINAL, ITEMS, SCENARIOS
 
@@ -284,6 +284,8 @@ def build_narrative_turn(player: dict, scene_text: str, action_text: str) -> str
 def print_combat_result(player: dict, enemy: dict, result: dict, resolution: dict) -> None:
     print("\n--- MAITRE DU JEU ---")
     print(f"Narration  : {result['narrative']}")
+    if resolution.get("finisher_hint"):
+        print("MISE A MORT ! Vous avez perce la faille de la creature.")
     print(
         f"Categorie  : {result['action_category']}  "
         f"(intensite demandee: {result['intensity']}, jouee: {resolution['effective_intensity']}, "
@@ -323,22 +325,26 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
             continue
 
         messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
+        finisher = enemy.get("finisher")
 
         try:
-            classification = provider.get_action_classification(messages)
+            classification = provider.get_action_classification(messages, finisher=finisher)
         except Exception as exc:
             print(f"[ERREUR classification] {exc}")
             messages.pop()
             continue
 
-        resolution = resolve_action(
-            player,
-            enemy,
-            classification["action_category"],
-            classification["intensity"],
-            classification["resource_type"],
-            classification["roll_outcome"],
-        )
+        if finisher and classification.get("matched_finisher") == finisher["id"]:
+            resolution = resolve_finisher(player, enemy)
+        else:
+            resolution = resolve_action(
+                player,
+                enemy,
+                classification["action_category"],
+                classification["intensity"],
+                classification["resource_type"],
+                classification["roll_outcome"],
+            )
 
         try:
             narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)

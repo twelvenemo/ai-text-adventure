@@ -533,9 +533,17 @@ SCENARIOS = {
             },
             "epilogue_sagesse": {
                 "type": "narration",
+                # Recompense de la voie de la sagesse : un secret du bestiaire — le
+                # finisher du troll (bestiaire.py), utilisable dans les_cavernes_oubliees.
+                # L'intelligence dans un scenario accelere la progression dans un autre.
                 "text": (
                     "Le gardien s'incline imperceptiblement tandis que vous passez : "
                     "'Rares sont ceux qui ecoutent le monde autour d'eux, voyageur.' "
+                    "Puis il se penche, et sa voix rocailleuse descend jusqu'au "
+                    "murmure : 'Un present pour ta sagesse. Si ta route croise un jour "
+                    "un vieux troll des cavernes, regarde les fissures bleues qui "
+                    "veinent sa carapace : c'est sa vie meme qui luit la. Frappe au "
+                    "coeur d'une fissure, et le colosse tombera d'un seul coup.' "
                     "Derriere vous, le torrent gronde toujours au fond du ravin, et la "
                     "route de la capitale s'ouvre enfin, sans autre embuche."
                 ),

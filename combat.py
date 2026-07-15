@@ -90,6 +90,26 @@ def _enemy_counter_attack(enemy: dict) -> int:
     return round(base * factor)
 
 
+def resolve_finisher(player: dict, enemy: dict) -> dict:
+    """Mise a mort du bestiaire matchee (voir bestiaire.py) : victoire immediate et
+    DETERMINISTE — aucun jet, aucun cout de ressource, aucune riposte (l'ennemi tombe
+    avant de pouvoir frapper). La connaissance de la faille EST la recompense, comme
+    une bonne reponse d'enigme : un de qui pourrait la rater saboterait la progression
+    par la connaissance. Renvoie le meme resume de tour que resolve_action, enrichi de
+    "finisher_hint" (transmis a la narration via build_resolution_context)."""
+    enemy_dmg = enemy["hp"]
+    enemy["hp"] = 0
+    player["defended"] = False
+    return {
+        "enemy_dmg": enemy_dmg,
+        "player_dmg": 0,
+        "effective_intensity": "FORT",
+        "resource_note": None,
+        "next_scene_trigger": "victory",
+        "finisher_hint": enemy["finisher"]["victory_hint"],
+    }
+
+
 def resolve_action(
     player: dict, enemy: dict, action_category: str, intensity: str, resource_type: str, roll_outcome: str
 ) -> dict:

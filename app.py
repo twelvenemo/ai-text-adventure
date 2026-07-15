@@ -30,7 +30,7 @@ import uuid
 from dotenv import load_dotenv
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 
-from combat import resolve_action
+from combat import resolve_action, resolve_finisher
 from llm_providers import AllProvidersExhaustedError, get_provider, is_quota_error
 from main import (
     apply_narrative_outcome,
@@ -175,14 +175,17 @@ def last_turn_entries(last_turn: dict, enemy: dict) -> list:
         result = last_turn["result"]
         resolution = last_turn["resolution"]
         entries.append({"type": "narration", "text": result["narrative"]})
-        entries.append({
-            "type": "result",
-            "text": (
-                f"{result['action_category']} (intensite {resolution['effective_intensity']}, "
-                f"ressource {result['resource_type']}) — jet : {result['roll_outcome']} — "
-                f"degats infliges {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
-            ),
-        })
+        if resolution.get("finisher_hint"):
+            entries.append({"type": "result", "css": "reward", "text": "Mise a mort ! Vous avez perce la faille de la creature."})
+        else:
+            entries.append({
+                "type": "result",
+                "text": (
+                    f"{result['action_category']} (intensite {resolution['effective_intensity']}, "
+                    f"ressource {result['resource_type']}) — jet : {result['roll_outcome']} — "
+                    f"degats infliges {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
+                ),
+            })
         if resolution.get("resource_note"):
             entries.append({"type": "result", "text": resolution["resource_note"]})
 
@@ -412,13 +415,17 @@ def play_post():
         enemy = session["enemy"]
         messages = session["messages"]
         messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
+        finisher = enemy.get("finisher")
         try:
-            classification = provider.get_action_classification(messages)
-            resolution = resolve_action(
-                player, enemy,
-                classification["action_category"], classification["intensity"],
-                classification["resource_type"], classification["roll_outcome"],
-            )
+            classification = provider.get_action_classification(messages, finisher=finisher)
+            if finisher and classification.get("matched_finisher") == finisher["id"]:
+                resolution = resolve_finisher(player, enemy)
+            else:
+                resolution = resolve_action(
+                    player, enemy,
+                    classification["action_category"], classification["intensity"],
+                    classification["resource_type"], classification["roll_outcome"],
+                )
             narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
         except Exception as exc:
             messages.pop()

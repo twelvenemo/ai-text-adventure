@@ -106,11 +106,25 @@ Comportement du compteur :
   bestiaire — le joueur a 100 PV), force cachée ENDURANCE, faiblesse cachée MAGIE.
   Personnalité : ancien et solennel, combat par devoir, sans haine ni pitié ; salue les
   beaux coups, devient silencieux et méthodique quand sérieusement blessé. Pas d'image
-  de mort (direction « peu d'images »).
+  de mort (direction « peu d'images »). **Pas de finisher** (REGLES_JEU.md §1.7bis) :
+  c'est le boss « dur à cuire », impossible à déséquilibrer (son tell le dit) — sa voie
+  intelligente est l'énigme.
 - **`epilogue_sagesse`** (narration) → `END_VICTORY` : le gardien s'incline (« rares
-  sont ceux qui écoutent le monde autour d'eux ») — la fin « maligne », sans embûche.
+  sont ceux qui écoutent le monde autour d'eux ») — la fin « maligne », sans embûche —
+  et **murmure un secret de bestiaire en récompense : la faille du troll des cavernes**
+  (frapper les fissures bleues de sa carapace, finisher `frapper_les_fissures`,
+  utilisable dans `les_cavernes_oubliees`). L'intelligence dans un scénario accélère
+  la progression dans un autre.
 - **`epilogue_combat`** (narration) → `END_VICTORY` : le colosse s'effondre, victoire
   payée au prix fort.
+
+## Finishers en jeu dans ce scénario
+
+- **Bandit des trois chemins** : `basculer_dans_le_vide` — le faire passer par-dessus
+  le bord du pont, dans le ravin (l'action fondatrice de la mécanique, voir
+  REGLES_JEU.md §1.7bis). One-shot déterministe, à tout moment du combat `embuscade`.
+  Tell : sa personnalité « se bat le dos au vide sans jamais y penser ».
+- **Gardien du pont** : aucun (boss).
 
 ## Pistes d'évolution notées
 
@@ -119,5 +133,6 @@ Comportement du compteur :
   doit coûter cher) et c'est chiffré depuis l'équilibrage du 2026-07-13 : ~60 % de
   morts sur cet enchaînement en simulation (REGLES_JEU.md §1.8) — le boss évitable
   est une vraie menace, l'énigme une vraie porte de sortie.
-- Une récompense propre à la voie de la sagesse (objet, indice pour un autre scénario)
-  renforcerait le choix « répondre plutôt que combattre ».
+- ~~Une récompense propre à la voie de la sagesse (objet, indice pour un autre
+  scénario) renforcerait le choix « répondre plutôt que combattre ».~~ **Fait le
+  2026-07-15** : le gardien révèle la faille du troll dans `epilogue_sagesse`.
