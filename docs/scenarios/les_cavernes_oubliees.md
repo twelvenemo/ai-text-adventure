@@ -7,10 +7,10 @@
 
 | | |
 |---|---|
-| Scènes | 15 (2 énigmes, 4 combats, 2 narratives, 1 repos, 6 narrations) |
-| Ennemis | Gobelin éclaireur (60 PV), Troll des cavernes (150 PV, faiblesse cachée MAGIE) |
+| Scènes | 19 (4 énigmes, 5 combats, 2 narratives, 1 repos, 7 narrations) |
+| Ennemis | Gobelin éclaireur (60 PV), Troll des cavernes (150 PV, faiblesse cachée MAGIE), **Doyenne des profondeurs (180 PV, boss évitable)** |
 | Objets | Petite clé rouillée (`cle_rouillee`), Arme ancienne gravée de runes (`arme_arcanique`) |
-| Particularités | Scénario de test du système énigme/inventaire (§1.13) ; seule **boucle de retour** du jeu |
+| Particularités | Scénario de test du système énigme/inventaire (§1.13) ; seule **boucle de retour** du jeu ; refonte 2026-07-15 sur le modèle du pont — **énigme à essais limités** (`max_attempts: 3`, `riddle_master`) et **boss évitable** en acte final, deux épilogues (sagesse / combat) |
 
 ## Schéma du graphe
 
@@ -66,14 +66,34 @@
    │       victoire       └───────┬───────┘             ▼
    │           │              victoire     ┌────────────────────────────┐
    │           ▼                  │        │ cadavre_gobelin_retour     │
-   │   ┌──────────────────────┐   │        │ (ÉNIGME)  fouiller → +clé  │
-   │   │ epilogue (narration) │◄──┘        │           repartir → rien  │
-   │   └──────────┬───────────┘            └────────────┬───────────────┘
+   │  ┌────────────────────────┐  │        │ (ÉNIGME)  fouiller → +clé  │
+   │  │ salle_du_tresor (narr.)│◄─┘        │           repartir → rien  │
+   │  └───────────┬────────────┘           └────────────┬───────────────┘
    │              ▼                          fouiller / repartir
-   │        VICTOIRE FINALE                              ▼
-   │                                       ┌────────────────────────┐
-   └───────────────────────────────────────┤ retour_coffre (narr.)  │
-                                           └────────────────────────┘
+   │ ┌─────────────────────────────────┐                ▼
+   │ │  epreuve_de_la_doyenne (ÉNIGME) │  ┌────────────────────────┐
+   └─┼─────────────────────────────────┼──┤ retour_coffre (narr.)  │
+     │ « Je nais de ta voix sans corps │  └────────────────────────┘
+     │  … qui suis-je ? » — 3 essais   │
+     │ bonne_reponse → passage libre   │
+     │ defier        → combat          │
+     │ ECHEC_FINAL   → combat          │
+     └──────┬──────────────┬───────────┘
+      bonne_reponse   defier / ECHEC_FINAL
+            │                │
+            │                ▼
+            │     ┌───────────────────────┐
+            │     │ doyenne_combat (BOSS) │
+            │     │    Doyenne, 180 PV    │
+            │     └───────────┬───────────┘
+            │             victoire
+            ▼                 ▼
+ ┌────────────────────┐ ┌───────────────────┐
+ │  epilogue_sagesse  │ │  epilogue_combat  │
+ │    (narration)     │ │    (narration)    │
+ └─────────┬──────────┘ └─────────┬─────────┘
+           ▼                      ▼
+               VICTOIRE FINALE
 ```
 
 Issues implicites (défaite sur PV ≤ 0, fuite en combat) : voir [README.md](README.md).
@@ -143,11 +163,67 @@ déjà la clé est détecté par `resolve_puzzle` (`already_looted`), la narrati
 dépouille déjà fouillée, sans dupliquer la clé. La boucle est parcourable à l'infini
 sans casser l'état.
 
-## Acte final
+## Acte 4 — le troll
 
 **`troll`** ou **`troll_embuscade`** (même ennemi, 150 PV, faiblesse cachée MAGIE —
-l'arme arcanique du coffre est l'indice narratif qui pousse vers une action magique),
-puis **`epilogue`** → `END_VICTORY`.
+l'arme arcanique du coffre est l'indice narratif qui pousse vers une action magique ;
+finisher `frapper_les_fissures`, révélé par le gardien du pont en récompense de la voie
+de la sagesse), puis **`salle_du_tresor`** (narration : la salle aux champignons
+lumineux, le trésor... et un dernier indice de l'écho).
+
+## L'épreuve de la Doyenne (`epreuve_de_la_doyenne`)
+
+Une créature immense et aveugle garde le trésor et pose une énigme (3 essais,
+`max_attempts`) :
+
+> « Je nais de ta voix sans avoir de corps ; je parle toutes les langues sans en
+> connaître aucune ; je réponds toujours, mais jamais la première. Qui suis-je ?
+> Tu as trois chances. »
+
+**Réponse : l'écho** — l'indice est dans le décor, semé sur tout le parcours : le
+fracas de l'éboulement « répété par les profondeurs », les murmures qui « reviennent,
+doublés » au repos, chaque pas « doublé » dans la salle du trésor. Cohérence de la
+créature : aveugle, la Doyenne lit le monde par l'ouïe — l'écho est son univers.
+
+| Déclencheur | Action | Mène à |
+|---|---|---|
+| `bonne_reponse` | l'écho / la résonance / le son qui revient ou rebondit | `epilogue_sagesse` (aucun combat) |
+| `defier` | attaquer la Doyenne, refuser l'épreuve, se jeter sur le trésor | `doyenne_combat` |
+| `ECHEC_FINAL` (issue réservée) | 3 tentatives ratées | `doyenne_combat` |
+
+La scène porte un **`riddle_master`** (persona de la Doyenne : voix douce et lente,
+penche la tête pour écouter chaque réponse et la soupèse au son, digne, honore ceux qui
+écoutent le monde) — vérifié en réel : sur « c'est le vent ! », elle confronte la
+proposition clause par clause sans fuiter la solution. Demander un indice consomme un
+essai (elle est intraitable, comme le gardien).
+
+## Le boss et les épilogues
+
+- **`doyenne_combat`** (combat, `doyenne_des_profondeurs`) : **180 PV**, endurance 70,
+  magie 60, attaque 21–32, force cachée ENDURANCE, faiblesse cachée MAGIE. **Pas de
+  finisher** (boss « dure à cuire » — son tell : « aucune ruse ni feinte ne trompe son
+  oreille, sa masse ancienne ne cède à aucune prise »). Calibrée par simulation
+  (2026-07-15) : seule ~13 % de morts profil avisé, entre le troll (9 %) et le gardien
+  du pont (18 %) — le gardien reste le plus gros morceau du jeu.
+- **`epilogue_sagesse`** (narration) → `END_VICTORY` : la Doyenne s'écarte (« tu écoutes
+  le monde comme je l'écoute ») et **murmure un secret de bestiaire : la faille du
+  golem de pierre** (effacer la rune de son front, finisher `detruire_la_rune`,
+  utilisable dans `lantre_du_golem`) — même boucle inter-scénarios que le gardien du
+  pont qui révèle la faille du troll.
+- **`epilogue_combat`** (narration) → `END_VICTORY` : la Doyenne s'affaisse « avec la
+  lenteur d'une montagne qui s'endort » — victoire payée au prix fort.
+
+## Finishers en jeu dans ce scénario
+
+- **Gobelin éclaireur** : `enflammer_les_gris_gris` (tell : il agrippe ses breloques
+  dès qu'une flamme approche).
+- **Troll des cavernes** : `frapper_les_fissures` (tell : l'intro décrit ses fissures
+  bleues, sa personnalité les protège ; révélé aussi par le gardien du pont).
+- **Doyenne des profondeurs** : aucun (boss).
+
+L'enchaînement « tout au combat » (gobelin → troll → Doyenne) est mortel pour
+l'essentiel des joueurs (simulation 2026-07-15, même verdict que bandit → gardien sur
+le pont) : les vraies portes sont l'énigme, les finishers, et le secret du gardien.
 
 ## Pistes d'évolution notées
 

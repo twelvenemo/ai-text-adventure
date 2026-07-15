@@ -121,9 +121,13 @@ SCENARIOS = {
             },
             "eboulement": {
                 "type": "narrative",
+                # Le fracas repete par les galeries : premier indice de l'enigme de
+                # l'echo (epreuve_de_la_doyenne) — l'indice est dans le decor.
                 "text": (
                     "L'entree des Cavernes Oubliees est bloquee par un eboulement recent. "
-                    "De la roche instable menace de ceder au moindre faux pas."
+                    "De la roche instable menace de ceder au moindre faux pas, et le "
+                    "fracas de chaque pierre qui roule se repete longtemps dans les "
+                    "galeries, comme si les profondeurs repondaient."
                 ),
                 "resolution": "jugement",
                 "image": None,
@@ -197,7 +201,12 @@ SCENARIOS = {
             },
             "repos": {
                 "type": "rest",
-                "text": "Une alcove tranquille vous permet de reprendre votre souffle.",
+                # Second indice de l'enigme de l'echo, glisse dans le calme du repos.
+                "text": (
+                    "Une alcove tranquille vous permet de reprendre votre souffle. Dans "
+                    "le silence, le moindre de vos murmures vous revient, double, porte "
+                    "par la pierre."
+                ),
                 "restore_fraction": 0.5,
                 "image": None,
                 "transitions": {"continue": "corridor_piege"},
@@ -329,7 +338,7 @@ SCENARIOS = {
                 "type": "combat",
                 "enemy_key": "troll_des_cavernes",
                 "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
             },
             "troll_embuscade": {
                 "type": "combat",
@@ -340,14 +349,126 @@ SCENARIOS = {
                     "d'avoir ete tire de son sommeil."
                 ),
                 "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
             },
-            "epilogue": {
+            "salle_du_tresor": {
+                "type": "narration",
+                # Dernier indice de l'echo avant l'epreuve, au moment le plus attentif.
+                "text": (
+                    "Passe le troll, la galerie descend en pente douce vers le coeur de "
+                    "la montagne. Elle debouche enfin sur une salle immense aux parois "
+                    "constellees de champignons lumineux : au centre, sur un lit de "
+                    "roche, dort le tresor des Cavernes Oubliees — monceaux d'or terni, "
+                    "coffres eventres par les siecles, reliques d'un autre age. Chacun "
+                    "de vos pas revient vers vous, double par les profondeurs."
+                ),
+                "image": None,
+                "transitions": {"continue": "epreuve_de_la_doyenne"},
+            },
+            "epreuve_de_la_doyenne": {
+                "type": "enigme",
+                "text": (
+                    "Entre vous et le tresor, une forme immense se deploie sans hate : "
+                    "une creature ancienne a la peau pale comme la roche nue, ses yeux "
+                    "scelles depuis des siecles. Elle penche la tete vers le son de vos "
+                    "pas, et sa voix douce emplit toute la caverne : 'Nul ne touche au "
+                    "tresor sans repondre a mon epreuve, voyageur. Ecoute : je nais de "
+                    "ta voix sans avoir de corps ; je parle toutes les langues sans en "
+                    "connaitre aucune ; je reponds toujours, mais jamais la premiere. "
+                    "Qui suis-je ? Tu as trois chances.'"
+                ),
+                "image": None,
+                "max_attempts": 3,
+                "riddle_master": (
+                    "la Doyenne des profondeurs, creature immense et aveugle, ancienne "
+                    "au-dela des legendes, qui garde le tresor des cavernes depuis des "
+                    "siecles. Voix douce et lente qui emplit la caverne ; elle penche "
+                    "sa tete massive pour ecouter chaque reponse et la soupese au son. "
+                    "Digne et sans moquerie : elle honore ceux qui ecoutent le monde, "
+                    "et repond a chaque proposition avec la gravite d'une gardienne "
+                    "qui a tout entendu."
+                ),
+                "no_match_hint": (
+                    "La reponse est fausse. La Doyenne penche la tete, ecoute le "
+                    "silence qui suit, et son souffle immense se fait plus grave."
+                ),
+                "failure_hint": (
+                    "C'etait la derniere chance : la Doyenne se dresse de toute sa "
+                    "masse, et sa voix douce devient un grondement qui fait trembler "
+                    "la caverne entiere."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "repondre a l'enigme : l'echo, la resonance, le son qui "
+                            "revient ou qui rebondit (comme celui des galeries)"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne reponse : l'echo, celui-la meme qui double "
+                            "chaque pas et chaque murmure dans les galeries des "
+                            "cavernes. La Doyenne incline sa tete immense et s'ecarte "
+                            "lentement du tresor."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer la doyenne, refuser son epreuve ou se jeter sur "
+                            "le tresor sans repondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'epreuve : la Doyenne se deploie sans "
+                            "colere, avec la lenteur de qui garde ce lieu depuis des "
+                            "siecles, et se dresse entre lui et le tresor."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "doyenne_combat",
+                    "ECHEC_FINAL": "doyenne_combat",
+                },
+            },
+            "doyenne_combat": {
+                "type": "combat",
+                "enemy_key": "doyenne_des_profondeurs",
+                "intro_override": (
+                    "La Doyenne des profondeurs se dresse de toute sa masse entre vous "
+                    "et le tresor. Elle ne voit pas — elle n'en a nul besoin : chacun "
+                    "de vos gestes lui parvient par le roc et par l'air, et sa peau "
+                    "pale luit doucement de la meme lueur que les champignons des "
+                    "galeries."
+                ),
+                "image": None,
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
+                "type": "narration",
+                # Recompense de la voie de la sagesse : un secret de bestiaire — le
+                # finisher du golem (bestiaire.py), utilisable dans lantre_du_golem.
+                # Meme boucle que le gardien du pont qui revele la faille du troll.
+                "text": (
+                    "La Doyenne s'ecarte lentement du tresor. 'Tu ecoutes le monde "
+                    "comme je l'ecoute, voyageur — rares sont ceux qui savent.' Sa "
+                    "voix descend jusqu'au murmure : 'Un present pour ton oreille "
+                    "juste. Si ta route croise un jour un gardien de pierre au coeur "
+                    "d'un temple englouti, souviens-toi : la rune qui luit sur son "
+                    "front est son ame meme. Efface-la, et il retournera au silence.' "
+                    "Le tresor des Cavernes Oubliees est entre vos mains — la legende "
+                    "disait vrai, et vous avez survecu pour la raconter a votre tour."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
                 "type": "narration",
                 "text": (
-                    "Le silence retombe sur la caverne. Le tresor des Cavernes Oubliees est "
-                    "enfin entre vos mains — la legende disait vrai, et vous avez survecu pour "
-                    "la raconter a votre tour."
+                    "La Doyenne s'affaisse sans un cri, avec la lenteur d'une montagne "
+                    "qui s'endort, et la lueur pale de sa peau s'eteint doucement. Le "
+                    "tresor des Cavernes Oubliees est entre vos mains, mais la caverne "
+                    "vous semble soudain plus silencieuse que jamais — la legende "
+                    "disait vrai, et vous l'aurez payee au prix fort."
                 ),
                 "image": None,
                 "transitions": {"continue": END_VICTORY},

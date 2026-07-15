@@ -147,6 +147,33 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    "doyenne_des_profondeurs": {
+        "name": "Doyenne des profondeurs",
+        "intro": (
+            "La Doyenne des profondeurs se deploie de toute sa masse, creature "
+            "immense a la peau pale comme la roche nue, ses yeux scelles depuis des "
+            "siecles. Elle penche la tete vers le son de vos pas."
+        ),
+        "personality": (
+            "ancienne et aveugle — lit le monde par l'ouie, penche sa tete immense "
+            "pour ecouter chaque geste, chaque souffle ; parle d'une voix douce et "
+            "lente qui emplit la caverne ; garde le tresor par devoir de memoire, "
+            "sans colere ni cruaute, et honore ceux qui ecoutent le monde ; devient "
+            "d'une precision effrayante quand elle est serieusement blessee — le "
+            "combat se resserre autour du moindre bruit ; aucune ruse ni feinte ne "
+            "trompe son oreille, et sa masse ancienne ne cede a aucune prise"
+        ),
+        # Pas de "finisher" : second boss du jeu (sous le gardien du pont), une
+        # dure a cuire sans faille — sa voie intelligente est l'enigme de l'echo
+        # (le combat est evitable). Calibree par simulation (2026-07-15) : seule,
+        # ~13 % de morts profil avise, entre le troll (9 %) et le gardien (18 %).
+        "max_hp": 180,
+        "max_stamina": 70,
+        "max_magic": 60,
+        "attack": (21, 32),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
     "bandit_des_trois_chemins": {
         "name": "Bandit des trois chemins",
         "intro": "Un bandit surgit de derriere un rocher, lame courte au poing et sourire mauvais.",
