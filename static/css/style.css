@@ -139,6 +139,13 @@ body {
     font-weight: bold;
 }
 
+/* Annonce systeme discrete (bascule de fournisseur LLM) : informative, pas alarmante. */
+.entry-notice p {
+    color: var(--muted);
+    font-size: 0.82em;
+    font-style: italic;
+}
+
 .entry-divider {
     text-align: center;
     color: var(--border);

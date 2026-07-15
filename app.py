@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 
 from combat import resolve_action
-from llm_providers import get_provider, is_quota_error
+from llm_providers import AllProvidersExhaustedError, get_provider, is_quota_error
 from main import (
     apply_narrative_outcome,
     apply_puzzle_attempt,
@@ -62,17 +62,29 @@ END_MESSAGES = {
 
 def friendly_error_message(exc: Exception) -> str:
     """Traduit une erreur d'appel LLM en message clair pour le joueur, plutot que le
-    JSON brut renvoye par les SDK. Si LLM_FALLBACK_PROVIDER est configure, ce message
-    n'apparait que si le provider de repli a LUI AUSSI echoue par quota (sinon le
-    repli est transparent, voir llm_providers.FallbackProvider)."""
+    JSON brut renvoye par les SDK. Le repli entre fournisseurs est transparent
+    (llm_providers.FallbackProvider) : une erreur n'arrive ici que si TOUS les
+    fournisseurs de la chaine ont echoue par quota (AllProvidersExhaustedError,
+    message deja redige pour le joueur) ou sur une vraie erreur inattendue."""
+    if isinstance(exc, AllProvidersExhaustedError):
+        return str(exc)
     if is_quota_error(exc):
         return (
-            "Le(s) fournisseur(s) LLM configure(s) ont atteint leur limite de requetes "
-            "(quota par minute ou par jour). Attends quelques instants avant de "
-            "reessayer, ou renseigne LLM_FALLBACK_PROVIDER dans .env pour basculer "
-            "automatiquement sur un autre fournisseur en cas de quota epuise."
+            "Le fournisseur LLM a atteint sa limite de requetes (quota par minute ou "
+            "par jour). Attends quelques instants avant de reessayer, ou renseigne "
+            "LLM_FALLBACK_PROVIDERS dans .env pour basculer automatiquement sur "
+            "d'autres fournisseurs en cas de quota epuise."
         )
     return f"Erreur inattendue : {exc}"
+
+
+def llm_notice_entries() -> list:
+    """Annonces du FallbackProvider (bascule de fournisseur, quota epuise) accumulees
+    pendant les appels LLM du tour, restituees comme entrees de journal discretes."""
+    pop_notices = getattr(provider, "pop_notices", None)
+    if not pop_notices:
+        return []
+    return [{"type": "notice", "text": text} for text in pop_notices()]
 
 
 def static_url_if_exists(rel: str):
@@ -215,10 +227,12 @@ def render_sidebar() -> str:
 
 
 def error_response(exc: Exception):
-    """Reponse JSON pour une erreur d'appel LLM : une entree de journal, l'etat du jeu
-    n'est pas modifie, le joueur peut simplement retenter son action."""
-    entry = {"type": "error", "text": friendly_error_message(exc) + " (reessaie ton action)"}
-    return jsonify(entries=[render_entry(entry)], panel=render_sidebar(), form="action")
+    """Reponse JSON pour une erreur d'appel LLM : une entree de journal (precedee des
+    annonces de bascule eventuelles), l'etat du jeu n'est pas modifie, le joueur peut
+    simplement retenter son action."""
+    entries = llm_notice_entries()
+    entries.append({"type": "error", "text": friendly_error_message(exc) + " (reessaie ton action)"})
+    return jsonify(entries=render_entries(entries), panel=render_sidebar(), form="action")
 
 
 def enter_scene(scene_id: str, scene: dict) -> None:
@@ -427,7 +441,7 @@ def play_post():
     else:
         abort(500)
 
-    entries += last_turn_entries(session["last_turn"], session.get("enemy"))
+    entries += llm_notice_entries() + last_turn_entries(session["last_turn"], session.get("enemy"))
     return jsonify(
         entries=render_entries(entries),
         panel=render_sidebar(),
@@ -447,6 +461,20 @@ def end():
 def quit_game():
     session.clear()
     return redirect(url_for("menu"))
+
+
+@app.route("/llm-status", methods=["GET"])
+def llm_status():
+    """Etat de credit des fournisseurs LLM de la chaine de repli. Par defaut : l'etat
+    connu (gratuit, base sur les erreurs deja rencontrees). Avec ?probe=1 : chaque
+    fournisseur est activement interroge par un appel minimal d'un token (aucun
+    fournisseur n'expose de solde consultable par API — c'est la seule verification
+    fiable), ce qui consomme une requete minuscule par fournisseur."""
+    method_name = "probe" if request.args.get("probe") else "status"
+    status_fn = getattr(provider, method_name, None)
+    if status_fn is None:
+        return jsonify(providers=[])
+    return jsonify(providers=status_fn())
 
 
 if __name__ == "__main__":

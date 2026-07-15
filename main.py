@@ -512,6 +512,9 @@ def run_scenario(provider, scenario_key: str) -> None:
 
 def main() -> None:
     provider = get_provider()
+    if hasattr(provider, "status"):
+        chain = " -> ".join(s["provider"] for s in provider.status())
+        print(f"[Fournisseurs LLM] {chain}")
     scenario_key = random.choice(list(SCENARIOS.keys()))
     run_scenario(provider, scenario_key)
 

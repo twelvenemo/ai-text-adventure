@@ -6,6 +6,7 @@
    - result    : ligne mecanique (jet, degats, objet, essais restants) — css: reward/penalty
    - image     : illustration (intro epique du scenario, issue de combat)
    - divider   : separateur entre deux scenes
+   - notice    : annonce systeme discrete (bascule de fournisseur LLM, quota epuise)
    - error     : erreur d'appel LLM #}
 {% if e.type == "scene" %}
 <div class="entry entry-scene"><p>{{ e.text }}</p></div>
@@ -19,6 +20,8 @@
 <div class="entry entry-image"><img src="{{ e.src }}" alt="{{ e.alt }}"></div>
 {% elif e.type == "divider" %}
 <div class="entry entry-divider">&#9670;</div>
+{% elif e.type == "notice" %}
+<div class="entry entry-notice"><p>{{ e.text }}</p></div>
 {% elif e.type == "error" %}
 <div class="entry entry-error"><p>{{ e.text }}</p></div>
 {% endif %}

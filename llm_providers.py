@@ -23,6 +23,7 @@ pas reveler la solution.
 import json
 import os
 import re
+import time
 from abc import ABC, abstractmethod
 
 # ─── Schemas et constantes — classification de combat ───────────────────────
@@ -696,6 +697,14 @@ class LLMProvider(ABC):
         Retourne : {narrative}."""
         raise NotImplementedError
 
+    def ping(self) -> None:
+        """Appel minimal (1 token) pour verifier qu'il reste du credit chez ce
+        fournisseur : aucun des fournisseurs supportes n'expose de solde consultable
+        par API, la seule interrogation fiable est une vraie requete minuscule.
+        Leve l'exception du SDK si le quota est epuise (detectable via
+        is_quota_error) ; ne retourne rien en cas de succes."""
+        raise NotImplementedError
+
 
 # ─── Providers ────────────────────────────────────────────────────────────────
 
@@ -753,6 +762,11 @@ class AnthropicProvider(LLMProvider):
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
         )
 
+    def ping(self) -> None:
+        self.client.messages.create(
+            model=self.model, max_tokens=1, messages=[{"role": "user", "content": "ping"}]
+        )
+
 
 class OpenAIProvider(LLMProvider):
     def __init__(self, model: str = None):
@@ -808,6 +822,12 @@ class OpenAIProvider(LLMProvider):
         return self._call_tool(
             messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
+        )
+
+    def ping(self) -> None:
+        # Herite tel quel par GroqProvider et OllamaProvider (meme client OpenAI).
+        self.client.chat.completions.create(
+            model=self.model, max_tokens=1, messages=[{"role": "user", "content": "ping"}]
         )
 
 
@@ -964,42 +984,175 @@ class GeminiProvider(LLMProvider):
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
         )
 
+    def ping(self) -> None:
+        from google.genai import types
+
+        self.client.models.generate_content(
+            model=self.model,
+            contents="ping",
+            config=types.GenerateContentConfig(max_output_tokens=1),
+        )
+
 
 # ─── Detection d'erreurs de quota ─────────────────────────────────────────────
 
 def is_quota_error(exc: Exception) -> bool:
-    """Detecte une erreur de quota/limite de requetes, quel que soit le fournisseur —
-    chacun a son propre format d'erreur (Anthropic, OpenAI, Gemini), mais tous
-    mentionnent ces mots-cles dans le message ou le code de statut."""
+    """Detecte une erreur de quota/credit/limite de requetes, quel que soit le
+    fournisseur — chacun a son propre format d'erreur (Anthropic, OpenAI, Gemini),
+    mais tous mentionnent ces mots-cles dans le message ou le code de statut. Les
+    credits epuises (et pas seulement les limites de debit) sont couverts :
+    "insufficient_quota" (OpenAI), "credit balance is too low" (Anthropic)."""
     text = str(exc)
     lowered = text.lower()
-    return "429" in text or "resource_exhausted" in lowered or "rate_limit" in lowered or "quota" in lowered
+    return (
+        "429" in text
+        or "resource_exhausted" in lowered
+        or "rate_limit" in lowered
+        or "quota" in lowered
+        or "credit" in lowered
+    )
+
+
+def _retry_delay_seconds(exc: Exception) -> float:
+    """Delai avant de retenter un fournisseur en quota epuise, extrait au mieux de
+    l'erreur elle-meme : en-tete Retry-After (standard), "try again in 2m59.5s"
+    (Groq), "retryDelay": "36s" (Gemini). A defaut, LLM_QUOTA_COOLDOWN (secondes,
+    120 par defaut) — mieux vaut sous-estimer : un fournisseur retente trop tot
+    coute un appel rate, un delai surestime prive le jeu d'un fournisseur revenu."""
+    headers = getattr(getattr(exc, "response", None), "headers", None)
+    if headers:
+        retry_after = headers.get("retry-after")
+        if retry_after:
+            try:
+                return float(retry_after)
+            except ValueError:
+                pass
+    text = str(exc)
+    match = re.search(r"try again in (?:(\d+)m)?([\d.]+)s", text, re.IGNORECASE)
+    if match:
+        return int(match.group(1) or 0) * 60 + float(match.group(2))
+    match = re.search(r"retryDelay['\"]?\s*:\s*['\"]?([\d.]+)s?", text)
+    if match:
+        return float(match.group(1))
+    return float(os.getenv("LLM_QUOTA_COOLDOWN", "120"))
+
+
+class AllProvidersExhaustedError(RuntimeError):
+    """Plus aucun fournisseur LLM n'a de credit : tous ceux de la chaine ont leur
+    quota epuise. Le message (destine au joueur) liste chaque fournisseur et son
+    delai de reprise estime ; `statuses` porte le detail structure."""
+
+    def __init__(self, statuses: list):
+        self.statuses = statuses
+        details = " ; ".join(f"{s['provider']} : {s['detail']}" for s in statuses)
+        super().__init__(
+            f"Aucun fournisseur LLM n'a de credit restant — {details}. Attends le "
+            "delai indique, ou ajoute un fournisseur dans LLM_FALLBACK_PROVIDERS (.env)."
+        )
 
 
 # ─── FallbackProvider ─────────────────────────────────────────────────────────
 
 class FallbackProvider(LLMProvider):
-    """Enchaine plusieurs providers dans l'ordre : si l'un echoue avec une erreur de
-    quota/limite de requetes, bascule automatiquement sur le suivant. Toute AUTRE
-    erreur (bug reel, cle invalide, etc.) remonte immediatement sans repli."""
+    """Enchaine plusieurs providers dans l'ordre de preference : si l'un echoue avec
+    une erreur de quota/credit epuise, bascule automatiquement sur le suivant et
+    memorise le delai de reprise — le fournisseur epuise n'est plus appele avant
+    l'expiration du delai (pas d'appel perdu a chaque tour), puis redevient
+    prioritaire des qu'il est disponible (retour automatique au fournisseur
+    principal). Quand TOUS sont marques epuises, le plus proche de la reprise est
+    quand meme tente (sonde optimiste : le credit a pu revenir plus tot qu'annonce) ;
+    si lui aussi echoue par quota, AllProvidersExhaustedError est levee avec l'etat
+    de chaque fournisseur. Toute AUTRE erreur (bug reel, cle invalide, etc.) remonte
+    immediatement sans repli. Les bascules sont annoncees sur stdout (console) et
+    accumulees pour l'interface web via pop_notices()."""
 
     def __init__(self, providers: list):
         if not providers:
             raise ValueError("FallbackProvider necessite au moins un provider.")
         self.providers = providers
+        self.exhausted_until = [0.0] * len(providers)
+        self.active_index = 0
+        self.notices = []
+
+    @staticmethod
+    def _label(provider) -> str:
+        return getattr(provider, "provider_name", type(provider).__name__)
+
+    def _notify(self, message: str) -> None:
+        print(f"[FallbackProvider] {message}")
+        self.notices.append(message)
+
+    def pop_notices(self) -> list:
+        """Annonces (bascules, quotas epuises) accumulees depuis le dernier appel —
+        videes a la lecture. L'interface web les restitue dans le journal."""
+        notices, self.notices = self.notices, []
+        return notices
+
+    def status(self) -> list:
+        """Etat connu de chaque fournisseur, sans depenser de credit : base sur les
+        erreurs de quota deja rencontrees (aucun fournisseur supporte n'expose de
+        solde consultable par API — pour une interrogation active, voir probe())."""
+        now = time.time()
+        statuses = []
+        for provider, until in zip(self.providers, self.exhausted_until):
+            remaining = until - now
+            statuses.append({
+                "provider": self._label(provider),
+                "available": remaining <= 0,
+                "detail": (
+                    "disponible" if remaining <= 0
+                    else f"quota/credit epuise, reessai possible dans ~{int(remaining) + 1} s"
+                ),
+            })
+        return statuses
+
+    def probe(self) -> list:
+        """Interroge activement chaque fournisseur : un appel minimal (1 token, voir
+        LLMProvider.ping) est le seul moyen fiable de savoir s'il reste du credit.
+        Coute une requete minuscule par fournisseur ; met a jour l'etat de la chaine."""
+        statuses = []
+        for index, provider in enumerate(self.providers):
+            label = self._label(provider)
+            try:
+                provider.ping()
+            except NotImplementedError:
+                statuses.append({"provider": label, "available": None, "detail": "sonde non supportee"})
+                continue
+            except Exception as exc:
+                if is_quota_error(exc):
+                    self.exhausted_until[index] = time.time() + _retry_delay_seconds(exc)
+                    statuses.append({"provider": label, "available": False, "detail": "quota/credit epuise"})
+                else:
+                    statuses.append({"provider": label, "available": False, "detail": f"erreur : {exc}"})
+                continue
+            self.exhausted_until[index] = 0.0
+            statuses.append({"provider": label, "available": True, "detail": "disponible"})
+        return statuses
 
     def _try_in_order(self, call):
-        for index, provider in enumerate(self.providers):
-            is_last = index == len(self.providers) - 1
+        now = time.time()
+        candidates = [i for i in range(len(self.providers)) if self.exhausted_until[i] <= now]
+        if not candidates:
+            # Tous marques epuises : sonde optimiste sur le plus proche de la reprise
+            # (les delais sont des estimations, le credit a pu revenir plus tot).
+            candidates = [min(range(len(self.providers)), key=lambda i: self.exhausted_until[i])]
+        for index in candidates:
+            provider = self.providers[index]
             try:
                 result = call(provider)
-                if index > 0:
-                    print(f"[FallbackProvider] bascule reussie sur {type(provider).__name__}.")
-                return result
             except Exception as exc:
-                if is_last or not is_quota_error(exc):
+                if not is_quota_error(exc):
                     raise
-                print(f"[FallbackProvider] {type(provider).__name__} en quota epuise, bascule sur le suivant...")
+                delay = _retry_delay_seconds(exc)
+                self.exhausted_until[index] = time.time() + delay
+                self._notify(f"{self._label(provider)} : quota/credit epuise (reessai dans ~{int(delay)} s).")
+                continue
+            if index != self.active_index:
+                self._notify(f"Le Maitre du Jeu utilise desormais {self._label(provider)}.")
+                self.active_index = index
+            self.exhausted_until[index] = 0.0
+            return result
+        raise AllProvidersExhaustedError(self.status())
 
     def get_action_classification(self, messages: list) -> dict:
         return self._try_in_order(lambda p: p.get_action_classification(messages))
@@ -1019,30 +1172,46 @@ class FallbackProvider(LLMProvider):
 
 # ─── Factory ──────────────────────────────────────────────────────────────────
 
+_PROVIDER_CLASSES = {
+    "anthropic": AnthropicProvider,
+    "openai": OpenAIProvider,
+    "gemini": GeminiProvider,
+    "ollama": OllamaProvider,
+    "groq": GroqProvider,
+}
+
+
 def _build_provider(name: str) -> LLMProvider:
-    if name == "anthropic":
-        return AnthropicProvider()
-    if name == "openai":
-        return OpenAIProvider()
-    if name == "gemini":
-        return GeminiProvider()
-    if name == "ollama":
-        return OllamaProvider()
-    if name == "groq":
-        return GroqProvider()
-    raise ValueError(f"Provider LLM inconnu: '{name}'. Utilise 'anthropic', 'openai', 'gemini', 'ollama' ou 'groq'.")
+    if name not in _PROVIDER_CLASSES:
+        raise ValueError(
+            f"Provider LLM inconnu: '{name}'. Utilise {', '.join(sorted(_PROVIDER_CLASSES))}."
+        )
+    provider = _PROVIDER_CLASSES[name]()
+    provider.provider_name = name
+    return provider
 
 
 def get_provider(name: str = None) -> LLMProvider:
-    """Instancie le provider configure via LLM_PROVIDER (ou l'argument "name"). Si
-    LLM_FALLBACK_PROVIDER est defini dans l'environnement, l'enveloppe dans un
-    FallbackProvider qui bascule automatiquement dessus en cas de quota epuise."""
-    name = (name or os.getenv("LLM_PROVIDER", "anthropic")).lower()
-    primary = _build_provider(name)
+    """Instancie la chaine de fournisseurs : LLM_PROVIDER (ou l'argument "name") en
+    principal, puis LLM_FALLBACK_PROVIDERS (liste ordonnee separee par des virgules ;
+    l'ancienne LLM_FALLBACK_PROVIDER a valeur unique reste acceptee) comme replis en
+    cas de quota/credit epuise. Le tout est toujours enveloppe dans un
+    FallbackProvider — meme seul, il apporte l'erreur claire "aucun credit restant"
+    et le statut interrogeable (status()/probe()). Un repli qui ne peut pas
+    s'instancier (cle API manquante, paquet absent) est ignore avec un avertissement
+    plutot que d'empecher le jeu de demarrer."""
+    primary_name = (name or os.getenv("LLM_PROVIDER", "anthropic")).lower()
+    chain_names = [primary_name]
+    raw = os.getenv("LLM_FALLBACK_PROVIDERS") or os.getenv("LLM_FALLBACK_PROVIDER") or ""
+    for fallback_name in raw.split(","):
+        fallback_name = fallback_name.strip().lower()
+        if fallback_name and fallback_name not in chain_names:
+            chain_names.append(fallback_name)
 
-    fallback_name = os.getenv("LLM_FALLBACK_PROVIDER")
-    if not fallback_name or fallback_name.lower() == name:
-        return primary
-
-    fallback = _build_provider(fallback_name.lower())
-    return FallbackProvider([primary, fallback])
+    providers = [_build_provider(primary_name)]
+    for fallback_name in chain_names[1:]:
+        try:
+            providers.append(_build_provider(fallback_name))
+        except Exception as exc:
+            print(f"[FallbackProvider] repli '{fallback_name}' ignore (instanciation impossible : {exc})")
+    return FallbackProvider(providers)
