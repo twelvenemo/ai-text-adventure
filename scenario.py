@@ -141,7 +141,8 @@ SCENARIOS = {
                 "intro_override": (
                     "A peine le passage degage, un gobelin eclaireur surgit de l'obscurite du "
                     "boyau nouvellement ouvert, dague au poing, visiblement derange par le "
-                    "vacarme de l'eboulement."
+                    "vacarme de l'eboulement. Ses breloques d'os cliquettent a chacun de ses "
+                    "bonds, et il les ecarte d'instinct de la flamme de votre torche."
                 ),
                 "image": None,
                 "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
@@ -163,7 +164,9 @@ SCENARIOS = {
                 "intro_override": (
                     "Le passage etroit debouche brusquement dans une petite galerie. Surpris "
                     "par votre arrivee inattendue, un gobelin eclaireur degaine sa dague avant "
-                    "que vous ayez pu reprendre vos reperes."
+                    "que vous ayez pu reprendre vos reperes — de sa main libre, il agrippe le "
+                    "collier de gris-gris d'os qui pend a son cou, comme pour le proteger de "
+                    "la lueur de votre torche."
                 ),
                 "image": None,
                 "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
@@ -346,7 +349,8 @@ SCENARIOS = {
                 "intro_override": (
                     "La rune du coffre explose en un eclat de lumiere aveuglant : le vacarme "
                     "reveille le troll des cavernes qui dormait tout pres, desormais furieux "
-                    "d'avoir ete tire de son sommeil."
+                    "d'avoir ete tire de son sommeil. Dans la penombre, les fines fissures "
+                    "bleues qui veinent sa carapace de pierre palpitent au rythme de sa rage."
                 ),
                 "image": None,
                 "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
@@ -527,7 +531,8 @@ SCENARIOS = {
                 "enemy_key": "golem_de_pierre",
                 "intro_override": (
                     "En forcant la porte, vous declenchez un mecanisme : le golem de pierre "
-                    "se reveille et vous charge avant meme que vous ayez repris vos esprits."
+                    "se reveille et vous charge avant meme que vous ayez repris vos esprits. "
+                    "Sur son front, une rune gravee s'embrase, battant comme un coeur affole."
                 ),
                 "image": None,
                 "transitions": {"victory": "epilogue", "flee": END_FLEE},
@@ -718,7 +723,8 @@ SCENARIOS = {
                 "enemy_key": "gobelin_eclaireur",
                 "intro_override": (
                     "Vous rattrapez le gobelin voleur dans une clairiere. Acculé, il degaine sa "
-                    "dague, pret a defendre son butin."
+                    "dague, pret a defendre son butin, ses breloques d'os cliquetant "
+                    "nerveusement a son cou."
                 ),
                 "image": None,
                 "transitions": {"victory": "epilogue", "flee": END_FLEE},
@@ -728,7 +734,8 @@ SCENARIOS = {
                 "enemy_key": "gobelin_eclaireur",
                 "intro_override": (
                     "Vous perdez la piste un instant de trop : le gobelin voleur vous a "
-                    "reperes le premier et bondit d'un fourre pour vous prendre de vitesse."
+                    "reperes le premier et bondit d'un fourre pour vous prendre de vitesse, "
+                    "son collier de gris-gris d'os claquant contre sa poitrine."
                 ),
                 "image": None,
                 "transitions": {"victory": "epilogue", "flee": END_FLEE},
