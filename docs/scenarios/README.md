@@ -10,9 +10,11 @@ transitions, objets et embranchements.
 
 | Scénario | Fichier | Scènes | Ennemi final |
 |---|---|---|---|
-| Les Cavernes Oubliées | [les_cavernes_oubliees.md](les_cavernes_oubliees.md) | 15 | Troll des cavernes |
-| L'Antre du Golem | [lantre_du_golem.md](lantre_du_golem.md) | 6 | Golem de pierre |
+| Les Cavernes Oubliées | [les_cavernes_oubliees.md](les_cavernes_oubliees.md) | 19 | Doyenne des profondeurs (boss évitable) |
+| L'Antre du Golem | [lantre_du_golem.md](lantre_du_golem.md) | 10 | Dernier Archiviste (boss évitable) |
 | L'Embuscade du Pont | [lembuscade_du_pont.md](lembuscade_du_pont.md) | 7 | Gardien du pont (boss évitable) |
+| Les Brumes de Morteroche | [les_brumes_de_morteroche.md](les_brumes_de_morteroche.md) | 18 | Dame de la Veillée (boss évitable) |
+| Le Val des Écorchés | [le_val_des_ecorches.md](le_val_des_ecorches.md) | 18 | Panseuse des morts (boss évitable) |
 | La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 5 | Gobelin éclaireur |
 
 Les règles générales du jeu (types de scène, formules, contrats LLM) restent dans

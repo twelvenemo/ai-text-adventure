@@ -94,6 +94,8 @@ ENIGME_ECHEC_FINAL = "ECHEC_FINAL"
 ITEMS = {
     "cle_rouillee": "Petite cle rouillee",
     "arme_arcanique": "Arme ancienne gravee de runes",
+    "cle_chapelle": "Lourde cle de fer noir",
+    "cle_fortin": "Cle de fer de l'officier",
 }
 
 
@@ -820,6 +822,789 @@ SCENARIOS = {
                     "le silence retombe sur le ravin. Vous enjambez le gardien dechu, "
                     "les jambes tremblantes : la route de la capitale est ouverte, mais "
                     "vous l'aurez payee au prix fort."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+        },
+    },
+    "les_brumes_de_morteroche": {
+        # Scenario d'horreur (2026-07-16) : un village mort en une nuit, sans une
+        # blessure. Enigme finale : LA PEUR — l'indice est seme dans tout le decor
+        # (portes griffees de l'interieur, journal du refuge, visages figes de la nef).
+        "start": "intro",
+        "scenes": {
+            "intro": {
+                "type": "narration",
+                # Premier indice de l'enigme de la peur : des portes griffees de
+                # l'interieur — ce qui tuait etait DEDANS, avec eux.
+                "text": (
+                    "Morteroche s'est tue il y a trois lunes : plus une lumiere aux "
+                    "fenetres, plus un marchand sur la route, plus un voyageur qui en "
+                    "revienne. Les rares qui s'en sont approches parlent de portes "
+                    "griffees de l'interieur, et refusent d'en dire davantage, le "
+                    "regard fuyant. Vous franchissez la palissade au crepuscule, dans "
+                    "une brume qui etouffe jusqu'au son de vos pas, decide a decouvrir "
+                    "ce qui a tue le village — et a rendre le repos a ses morts."
+                ),
+                "image": None,
+                "transitions": {"continue": "grand_rue"},
+            },
+            "grand_rue": {
+                "type": "narrative",
+                # Deuxieme occurrence des portes griffees de l'interieur : ceux qui
+                # s'etaient enfermes fuyaient quelque chose qui etait deja avec eux.
+                "text": (
+                    "La grand-rue de Morteroche s'enfonce dans la brume entre les "
+                    "maisons mortes. Toutes les portes sont barricadees de l'interieur "
+                    "— et griffees de l'interieur aussi, comme si ceux qui s'etaient "
+                    "enfermes avaient fini par vouloir fuir leur propre refuge. "
+                    "Charrettes renversees, pave effondre : il faut choisir sa route "
+                    "avec soin dans ce dedale abandonne."
+                ),
+                "resolution": "jugement",
+                "image": None,
+                "reward": {"resource": "stamina", "amount": 15},
+                "penalty": {"amount": 10},
+                "transitions": {"REUSSITE": "fossoyeur", "PARTIEL": "fossoyeur", "ECHEC": "ruelles"},
+            },
+            "ruelles": {
+                "type": "narration",
+                "text": (
+                    "Un effondrement barre la grand-rue : impossible de passer sans un "
+                    "detour. Vous coupez par les ruelles etroites derriere les maisons, "
+                    "la ou la brume est si epaisse qu'on distingue a peine sa propre "
+                    "main — et ou chaque drap oublie sur un fil semble suivre vos pas."
+                ),
+                "image": None,
+                "transitions": {"continue": "fossoyeur_embuscade"},
+            },
+            "fossoyeur": {
+                "type": "combat",
+                "enemy_key": "fossoyeur_pendu",
+                "intro_override": (
+                    "La grand-rue debouche sur le cimetiere du village : des dizaines "
+                    "de tombes fraiches, creusees a la hate, et d'autres, beantes, qui "
+                    "attendent encore. Une silhouette y travaille dans la brume, pelle "
+                    "en main, avec la regularite d'un metronome. Le fossoyeur pendu se "
+                    "retourne vers vous sans un mot — a son cou pend toujours la corde "
+                    "de chanvre qui l'a etrangle, et sa main libre la ramene contre sa "
+                    "poitrine, loin de vous."
+                ),
+                "image": None,
+                "transitions": {"victory": "depouille_fossoyeur", "flee": END_FLEE},
+            },
+            "fossoyeur_embuscade": {
+                "type": "combat",
+                "enemy_key": "fossoyeur_pendu",
+                "intro_override": (
+                    "Les ruelles debouchent sur l'arriere du cimetiere, au milieu des "
+                    "tombes fraiches. Vous ne voyez la pelle qu'au dernier instant : le "
+                    "fossoyeur pendu creusait la, dans la brume, et son outil s'abat "
+                    "vers vous sans un mot. A chacun de ses gestes, la corde de chanvre "
+                    "qui l'a etrangle claque contre sa poitrine — et sa main libre "
+                    "l'ecarte de votre portee, comme un tresor."
+                ),
+                "image": None,
+                "transitions": {"victory": "depouille_fossoyeur", "flee": END_FLEE},
+            },
+            "depouille_fossoyeur": {
+                "type": "enigme",
+                "text": (
+                    "Le fossoyeur git en travers d'une tombe a demi creusee, sa pelle "
+                    "encore serree dans ses poings gris. Sa veste de croque-mort, "
+                    "raidie par la terre, laisse deviner un trousseau passe a sa "
+                    "ceinture. Au-dela des tombes, la masse noire de la chapelle perce "
+                    "la brume — c'est la que le village entier semblait converger."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller le cadavre, la veste, la ceinture ou les affaires du fossoyeur",
+                        "gives_item": "cle_chapelle",
+                        "outcome_hint": (
+                            "En fouillant la depouille, le joueur detache de sa "
+                            "ceinture une lourde cle de fer noir — de quoi ouvrir une "
+                            "porte massive."
+                        ),
+                    },
+                    {
+                        "id": "continuer",
+                        "match": "poursuivre sa route vers la chapelle sans s'attarder sur le cadavre",
+                        "outcome_hint": (
+                            "Le joueur laisse la depouille du fossoyeur derriere lui "
+                            "et traverse le cimetiere vers la chapelle."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "repos", "continuer": "repos"},
+            },
+            "repos": {
+                "type": "rest",
+                # Deuxieme indice de la peur, glisse dans le calme du repos : le
+                # journal — "elle ne force aucune porte, nos coeurs cedent un a un".
+                "text": (
+                    "Le porche d'une maison au seuil du cimetiere vous offre un abri "
+                    "pour reprendre votre souffle. Par la fenetre brisee, vous "
+                    "apercevez une table encore dressee, les assiettes pleines — et un "
+                    "journal ouvert, dont la derniere ligne se lit d'ici : 'Elle ne "
+                    "force aucune porte. Elle n'en a pas besoin. Elle attend, et nos "
+                    "coeurs cedent un a un.'"
+                ),
+                "restore_fraction": 0.5,
+                "image": None,
+                "transitions": {"continue": "porte_chapelle"},
+            },
+            "porte_chapelle": {
+                "type": "enigme",
+                "text": (
+                    "La chapelle de Morteroche dresse sa facade noire au-dessus de la "
+                    "brume. Ses portes de chene, bardees de fer, sont fermees a double "
+                    "tour — le village entier semble s'etre refugie ici, et personne "
+                    "n'est ressorti. Le bois des battants porte lui aussi de longues "
+                    "griffures, cote nef. Une serrure de fer noir attend une cle, a "
+                    "moins de passer en force."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "ouvrir_avec_cle",
+                        "match": (
+                            "introduire ou tourner une cle dans la serrure de la "
+                            "chapelle — uniquement avec une cle, pas du crochetage "
+                            "avec un autre objet"
+                        ),
+                        "requires_items": ["cle_chapelle"],
+                        "outcome_hint": (
+                            "La lourde cle de fer noir tourne dans la serrure et les "
+                            "portes de la chapelle s'ouvrent sans un bruit sur la nef "
+                            "obscure."
+                        ),
+                        "missing_hint": (
+                            "Le joueur cherche de quoi actionner la serrure, mais il "
+                            "ne possede rien qui puisse y entrer."
+                        ),
+                    },
+                    {
+                        "id": "forcer",
+                        "match": (
+                            "forcer, defoncer, briser ou fracasser les portes de la "
+                            "chapelle par la force brute ou la magie"
+                        ),
+                        "outcome_hint": (
+                            "Les portes cedent dans un fracas de bois brise qui roule "
+                            "longuement sous les voutes — quelque chose, dans la nef, "
+                            "l'a entendu."
+                        ),
+                    },
+                    {
+                        "id": "rebrousser_chemin",
+                        "match": "faire demi-tour, revenir sur ses pas vers le cimetiere",
+                        "outcome_hint": (
+                            "Le joueur laisse la chapelle derriere lui et redescend "
+                            "vers le cimetiere."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "ouvrir_avec_cle": "goule",
+                    "forcer": "goule_embuscade",
+                    "rebrousser_chemin": "retour_cimetiere",
+                },
+            },
+            "retour_cimetiere": {
+                "type": "narration",
+                "text": (
+                    "Vous redescendez vers le cimetiere a travers la brume, entre les "
+                    "tombes fraiches, jusqu'a la depouille du fossoyeur."
+                ),
+                "image": None,
+                "transitions": {"continue": "depouille_retour"},
+            },
+            "depouille_retour": {
+                "type": "enigme",
+                "text": (
+                    "Le fossoyeur git toujours en travers de sa tombe a demi creusee, "
+                    "sa veste de croque-mort raidie par la terre. Derriere vous, la "
+                    "masse noire de la chapelle attend au-dessus de la brume."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller le cadavre, la veste, la ceinture ou les affaires du fossoyeur",
+                        "gives_item": "cle_chapelle",
+                        "outcome_hint": (
+                            "En fouillant la depouille, le joueur detache de sa "
+                            "ceinture une lourde cle de fer noir — de quoi ouvrir une "
+                            "porte massive."
+                        ),
+                    },
+                    {
+                        "id": "repartir",
+                        "match": "repartir vers la chapelle, reprendre le chemin en sens inverse",
+                        "outcome_hint": (
+                            "Le joueur quitte la depouille et remonte vers la "
+                            "chapelle."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "retour_chapelle", "repartir": "retour_chapelle"},
+            },
+            "retour_chapelle": {
+                "type": "narration",
+                "text": (
+                    "Vous retraversez le cimetiere et remontez vers la facade noire de "
+                    "la chapelle, ou la serrure de fer noir attend toujours."
+                ),
+                "image": None,
+                "transitions": {"continue": "porte_chapelle"},
+            },
+            "goule": {
+                "type": "combat",
+                "enemy_key": "goule_du_charnier",
+                "intro_override": (
+                    "Les portes s'ouvrent sans un bruit sur la nef silencieuse, "
+                    "eclairee par les restes d'un vitrail. Entre les bancs renverses, "
+                    "une forme decharnee releve la tete d'un corps qu'elle fouillait : "
+                    "la goule du charnier se coule vers vous par-dessus les prie-Dieu, "
+                    "en decrivant un large detour pour eviter le benitier de pierre — "
+                    "ses naseaux fument a l'approche de l'eau qui y dort encore."
+                ),
+                "image": None,
+                "transitions": {"victory": "nef", "flee": END_FLEE},
+            },
+            "goule_embuscade": {
+                "type": "combat",
+                "enemy_key": "goule_du_charnier",
+                "intro_override": (
+                    "Le fracas des portes resonne encore sous les voutes quand une "
+                    "forme decharnee jaillit d'entre les bancs renverses et vous "
+                    "percute de plein fouet. La goule du charnier vous acule contre un "
+                    "pilier, griffes deja levees — meme dans sa furie, elle garde ses "
+                    "distances avec le benitier de pierre, ses naseaux fumant vers "
+                    "l'eau benite qui y dort encore."
+                ),
+                "image": None,
+                "transitions": {"victory": "nef", "flee": END_FLEE},
+            },
+            "nef": {
+                "type": "narration",
+                # Dernier indice de la peur avant l'epreuve : morts sans une blessure,
+                # visages figes d'effroi — leurs coeurs ont cede, rien ne les a touches.
+                "text": (
+                    "La goule abattue, la nef retombe dans son silence. Les villageois "
+                    "de Morteroche sont la : serres les uns contre les autres au pied "
+                    "de l'autel, mains jointes, sans une blessure. Leurs visages sont "
+                    "figes dans un effroi que la mort n'a pas suffi a effacer. "
+                    "Derriere l'autel, un escalier descend vers la crypte, d'ou monte "
+                    "une lueur de cierges."
+                ),
+                "image": None,
+                "transitions": {"continue": "epreuve_de_la_veilleuse"},
+            },
+            "epreuve_de_la_veilleuse": {
+                "type": "enigme",
+                "text": (
+                    "La crypte s'ouvre au bas des marches, eclairee de cierges qui "
+                    "n'ont jamais cesse de bruler. Entre vous et la cloche des morts — "
+                    "un bronze noir suspendu au fond, celui qu'on sonne pour rendre "
+                    "leur repos aux defunts — se tient une haute silhouette voilee de "
+                    "deuil. 'Je suis la Dame de la Veillee, voyageur, et je veille ce "
+                    "qui reste de Morteroche. Nul ne sonne la cloche des morts sans "
+                    "repondre a mon epreuve. Ecoute : je n'ai ni griffes ni dents, et "
+                    "c'est pourtant moi qui ai vide ce village ; aucune porte ne m'a "
+                    "jamais arretee, car j'attends deja derriere chacune ; plus tu me "
+                    "fuis, plus je grandis ; nomme-moi en face, et je ne suis plus "
+                    "rien. Qui suis-je ? Tu as trois chances.'"
+                ),
+                "image": None,
+                "max_attempts": 3,
+                "riddle_master": (
+                    "la Dame de la Veillee, derniere ame de Morteroche, restee apres "
+                    "la mort de tous pour veiller les siens. Haute silhouette voilee "
+                    "de deuil, voix douce et grave qui semble venir de tres loin ; "
+                    "digne et sans moquerie, elle porte le chagrin de tout un village "
+                    "et pese chaque reponse avec la patience d'une veillee funebre. "
+                    "Elle honore ceux qui regardent l'obscurite en face."
+                ),
+                "no_match_hint": (
+                    "La reponse est fausse. La Dame incline lentement son voile, et "
+                    "toutes les flammes des cierges se couchent en meme temps, comme "
+                    "sous un souffle froid."
+                ),
+                "failure_hint": (
+                    "C'etait la derniere chance : la Dame se redresse, son voile se "
+                    "souleve sans reveler aucun visage, et le froid des tombes se "
+                    "referme sur la crypte."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "repondre a l'enigme : la peur, la terreur, l'effroi, "
+                            "l'epouvante, la panique — la peur elle-meme"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne reponse : la peur, celle-la meme qui a "
+                            "griffe les portes de l'interieur et fige les visages de "
+                            "la nef — elle a vide Morteroche sans porter un seul coup. "
+                            "La Dame incline son voile et s'ecarte lentement de la "
+                            "cloche des morts."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer la dame, refuser son epreuve ou tenter "
+                            "d'atteindre et de sonner la cloche sans repondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'epreuve : la Dame de la Veillee glisse "
+                            "entre les cierges, sans colere, et se dresse entre lui et "
+                            "la cloche des morts."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "veilleuse_combat",
+                    "ECHEC_FINAL": "veilleuse_combat",
+                },
+            },
+            "veilleuse_combat": {
+                "type": "combat",
+                "enemy_key": "dame_de_la_veillee",
+                "intro_override": (
+                    "La Dame de la Veillee glisse entre les cierges, et le froid des "
+                    "tombes descend sur la crypte. Elle ne montre ni haine ni colere : "
+                    "seulement le devoir de celle qui veille les morts de Morteroche — "
+                    "et qui les defendra jusqu'au bout."
+                ),
+                "image": None,
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
+                "type": "narration",
+                # Recompense de la voie de la sagesse : paroles de la Dame — pas de
+                # secret de bestiaire (retour utilisateur du 2026-07-15).
+                "text": (
+                    "'La peur, voyageur. Elle est entree sans forcer une seule porte, "
+                    "et les coeurs de Morteroche ont cede un a un — il n'y a jamais "
+                    "rien eu d'autre derriere leurs verrous.' La Dame s'ecarte de la "
+                    "cloche, et sa voix descend jusqu'au murmure : 'Tu l'as nommee en "
+                    "face : elle n'a plus de prise sur toi. Rares sont ceux qui "
+                    "comprennent que l'obscurite ne devore que ceux qui lui tournent "
+                    "le dos.' Ensemble, vous achevez la veillee interrompue : la "
+                    "cloche des morts sonne une fois, longuement, et dans la nef "
+                    "au-dessus les visages figes se detendent enfin. Quand vous "
+                    "ressortez, la brume s'est levee sur Morteroche. Le village est "
+                    "mort — mais il repose."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
+                "type": "narration",
+                "text": (
+                    "La Dame s'affaisse sans un bruit, et son voile se pose sur les "
+                    "dalles comme un oiseau abattu. Seul parmi les cierges, vous "
+                    "achevez la veillee interrompue tant bien que mal : la cloche des "
+                    "morts sonne une fois, et dans la nef au-dessus les visages figes "
+                    "se detendent enfin. Quand vous ressortez, la brume s'est levee "
+                    "sur Morteroche — les morts reposent, mais plus personne ne les "
+                    "veille, et vous emportez le silence du village avec vous."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+        },
+    },
+    "le_val_des_ecorches": {
+        # Scenario gore (2026-07-16) : un champ de bataille jamais enseveli, ou les
+        # morts ne pourrissent pas — quelqu'un les recoud. Enigme finale : LE SANG —
+        # l'indice sature le decor (terre rouge qui boit encore, ruisseau qui coule
+        # rouge, sol de l'hopital gorge et jamais seche).
+        "start": "intro",
+        "scenes": {
+            "intro": {
+                "type": "narration",
+                # Premier indice de l'enigme du sang : la terre rouge qui boit encore.
+                "text": (
+                    "On appelait autrefois ce vallon le Val Clair. Puis deux armees "
+                    "s'y sont rencontrees, et s'y sont entretuees jusqu'au dernier "
+                    "homme — trois jours et trois nuits, dit-on, sans quartier ni "
+                    "retraite. Personne n'a enterre personne. Vingt ans plus tard, la "
+                    "terre y est toujours rouge, comme si elle buvait encore, et les "
+                    "pillards qui s'y aventurent ne reviennent pas : on murmure que "
+                    "la-bas, les morts ne se contentent pas de pourrir. Vous "
+                    "descendez dans le Val des Ecorches pour comprendre ce qui "
+                    "empeche deux armees de dormir — et y mettre fin."
+                ),
+                "image": None,
+                "transitions": {"continue": "champ_dossements"},
+            },
+            "champ_dossements": {
+                "type": "narrative",
+                "text": (
+                    "Le fond du val est un champ d'ossements a perte de brume : "
+                    "caparacons rouilles, chariots eventres, os brises meles a la "
+                    "boue. Le sol lui-meme est traitre — par endroits, la terre "
+                    "s'ouvre sur des poches de charnier ou l'on s'enfonce jusqu'a la "
+                    "taille. Chaque pas se choisit, entre la rouille qui coupe et la "
+                    "boue rouge qui aspire."
+                ),
+                "resolution": "jugement",
+                "image": None,
+                "reward": {"resource": "stamina", "amount": 15},
+                "penalty": {"amount": 10},
+                "transitions": {"REUSSITE": "ecorche", "PARTIEL": "ecorche", "ECHEC": "fondriere"},
+            },
+            "fondriere": {
+                "type": "narration",
+                "text": (
+                    "La terre cede sous votre poids : vous voila jusqu'a la poitrine "
+                    "dans une poche de charnier, parmi les os et les uniformes des "
+                    "deux armees. Le temps de vous en extraire, couvert d'une boue "
+                    "rouge qui empeste le fer, quelque chose dans la brume s'est mis "
+                    "en mouvement."
+                ),
+                "image": None,
+                "transitions": {"continue": "ecorche_embuscade"},
+            },
+            "ecorche": {
+                "type": "combat",
+                "enemy_key": "ecorche_errant",
+                "intro_override": (
+                    "Au milieu du champ, un tumulus de chairs se dresse lentement a "
+                    "votre approche : un ecorche errant, patchwork d'hommes sans peau "
+                    "ou les uniformes des deux armees sont cousus a meme les muscles "
+                    "par un gros fil noir. Une plainte a plusieurs voix sort de ses "
+                    "bouches, et il se recroqueville d'instinct, comme pour "
+                    "soustraire ses coutures a votre lame."
+                ),
+                "image": None,
+                "transitions": {"victory": "depouille_ecorche", "flee": END_FLEE},
+            },
+            "ecorche_embuscade": {
+                "type": "combat",
+                "enemy_key": "ecorche_errant",
+                "intro_override": (
+                    "Vous n'avez pas fait dix pas hors de la fondriere qu'une masse "
+                    "surgit de la brume : un ecorche errant, patchwork d'hommes sans "
+                    "peau cousus par un gros fil noir, se jette sur vous de tout son "
+                    "poids de chairs depareillees. Meme dans sa charge, il garde ses "
+                    "coutures repliees contre lui, loin de votre lame."
+                ),
+                "image": None,
+                "transitions": {"victory": "depouille_ecorche", "flee": END_FLEE},
+            },
+            "depouille_ecorche": {
+                "type": "enigme",
+                "text": (
+                    "L'ecorche s'est affaisse en un fatras de chairs et d'uniformes "
+                    "meles. Au coeur de l'amas, un officier est reste presque entier, "
+                    "son uniforme a galons cousu aux chairs voisines — quelque chose "
+                    "de metallique luit a son cou. Plus loin, la brume s'ouvre sur "
+                    "les ruines d'un fortin adosse a la falaise : l'ancien hopital de "
+                    "campagne du val."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller l'amas de chairs, le corps de l'officier ou son uniforme",
+                        "gives_item": "cle_fortin",
+                        "outcome_hint": (
+                            "En ecartant les chairs cousues, le joueur detache du cou "
+                            "de l'officier une cle de fer frappee aux armes d'une des "
+                            "deux armees."
+                        ),
+                    },
+                    {
+                        "id": "continuer",
+                        "match": "poursuivre sa route vers le fortin sans s'attarder sur les restes",
+                        "outcome_hint": (
+                            "Le joueur laisse l'amas de chairs derriere lui et marche "
+                            "vers le fortin."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "repos", "continuer": "repos"},
+            },
+            "repos": {
+                "type": "rest",
+                # Deuxieme indice du sang : le ruisseau qui coule rouge vingt ans apres.
+                "text": (
+                    "Un abri d'artillerie effondre vous offre un repit, adosse a la "
+                    "falaise. En contrebas coule le ruisseau du val — vingt ans apres "
+                    "la bataille, son eau court toujours rouge, comme si le val "
+                    "saignait encore. Vous reprenez votre souffle au bruit de cette "
+                    "eau qui n'a jamais desaoule du fer."
+                ),
+                "restore_fraction": 0.5,
+                "image": None,
+                "transitions": {"continue": "porte_fortin"},
+            },
+            "porte_fortin": {
+                "type": "enigme",
+                "text": (
+                    "Le fortin de l'hopital de campagne barre le fond du val, adosse "
+                    "a la falaise. Sa porte de fer, marquee du caducee des "
+                    "chirurgiens, est verrouillee — de l'interieur montent un remugle "
+                    "de viande et un bruit regulier, comme une mastication. Une "
+                    "serrure d'officier attend sa cle, a moins de passer en force."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "ouvrir_avec_cle",
+                        "match": (
+                            "introduire ou tourner une cle dans la serrure du fortin "
+                            "— uniquement avec une cle, pas du crochetage avec un "
+                            "autre objet"
+                        ),
+                        "requires_items": ["cle_fortin"],
+                        "outcome_hint": (
+                            "La cle de fer de l'officier tourne dans la serrure et la "
+                            "porte du fortin s'ouvre sans bruit sur la cour "
+                            "interieure."
+                        ),
+                        "missing_hint": (
+                            "Le joueur cherche de quoi actionner la serrure, mais il "
+                            "ne possede rien qui puisse y entrer."
+                        ),
+                    },
+                    {
+                        "id": "forcer",
+                        "match": (
+                            "forcer, defoncer, briser ou fracasser la porte du fortin "
+                            "par la force brute ou la magie"
+                        ),
+                        "outcome_hint": (
+                            "La porte de fer cede dans un fracas de gonds arraches "
+                            "qui roule contre la falaise — dans la cour, la "
+                            "mastication s'arrete net."
+                        ),
+                    },
+                    {
+                        "id": "rebrousser_chemin",
+                        "match": "faire demi-tour, revenir sur ses pas vers le champ d'ossements",
+                        "outcome_hint": (
+                            "Le joueur laisse le fortin derriere lui et retourne vers "
+                            "le champ d'ossements."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "ouvrir_avec_cle": "charognard",
+                    "forcer": "charognard_embuscade",
+                    "rebrousser_chemin": "retour_champ",
+                },
+            },
+            "retour_champ": {
+                "type": "narration",
+                "text": (
+                    "Vous rebroussez chemin a travers le champ d'ossements, entre les "
+                    "poches de charnier desormais reperees, jusqu'a l'amas de chairs "
+                    "de l'ecorche."
+                ),
+                "image": None,
+                "transitions": {"continue": "depouille_retour"},
+            },
+            "depouille_retour": {
+                "type": "enigme",
+                "text": (
+                    "L'amas de chairs de l'ecorche git toujours dans la boue rouge, "
+                    "l'officier a galons presque entier en son coeur. Derriere vous, "
+                    "la porte de fer du fortin attend au fond du val."
+                ),
+                "image": None,
+                "triggers": [
+                    {
+                        "id": "fouiller",
+                        "match": "fouiller l'amas de chairs, le corps de l'officier ou son uniforme",
+                        "gives_item": "cle_fortin",
+                        "outcome_hint": (
+                            "En ecartant les chairs cousues, le joueur detache du cou "
+                            "de l'officier une cle de fer frappee aux armes d'une des "
+                            "deux armees."
+                        ),
+                    },
+                    {
+                        "id": "repartir",
+                        "match": "repartir vers le fortin, reprendre le chemin en sens inverse",
+                        "outcome_hint": (
+                            "Le joueur quitte l'amas de chairs et reprend le chemin "
+                            "du fortin."
+                        ),
+                    },
+                ],
+                "transitions": {"fouiller": "retour_fortin", "repartir": "retour_fortin"},
+            },
+            "retour_fortin": {
+                "type": "narration",
+                "text": (
+                    "Vous retraversez le champ d'ossements et revenez devant la porte "
+                    "de fer du fortin, derriere laquelle la mastication continue, "
+                    "reguliere."
+                ),
+                "image": None,
+                "transitions": {"continue": "porte_fortin"},
+            },
+            "charognard": {
+                "type": "combat",
+                "enemy_key": "charognard_des_fosses",
+                "intro_override": (
+                    "La cour du fortin est un garde-manger : des carcasses pendent a "
+                    "des crocs de boucher, triees, entamees. Accroupi au centre, un "
+                    "charognard des fosses leve sa gueule pleine vers vous — un "
+                    "colosse voute au cuir gris, dont la panse distendue, tendue a "
+                    "craquer comme une outre trop pleine, ballotte sous lui. Il se "
+                    "redresse en la tenant haute, hors d'atteinte."
+                ),
+                "image": None,
+                "transitions": {"victory": "salle_des_blesses", "flee": END_FLEE},
+            },
+            "charognard_embuscade": {
+                "type": "combat",
+                "enemy_key": "charognard_des_fosses",
+                "intro_override": (
+                    "La porte arrachee, le charognard des fosses est deja sur vous : "
+                    "le colosse au cuir gris jaillit de son garde-manger de carcasses "
+                    "suspendues et charge de tout son poids, la gueule beante. Meme "
+                    "dans sa furie, il garde sa panse distendue — tendue a craquer "
+                    "comme une outre trop pleine — tournee loin de votre lame."
+                ),
+                "image": None,
+                "transitions": {"victory": "salle_des_blesses", "flee": END_FLEE},
+            },
+            "salle_des_blesses": {
+                "type": "narration",
+                # Dernier indice du sang avant l'epreuve : le sol gorge du sang de
+                # deux armees, jamais seche. Le bucher du val est pose ici aussi.
+                "text": (
+                    "Passe la cour, la grande salle de l'hopital est intacte — et "
+                    "pleine. Sur des rangees de lits de camp reposent les morts des "
+                    "deux armees, recousus avec un soin infini : chaque plaie "
+                    "refermee, chaque membre rattache, chaque uniforme repare. Aucun "
+                    "ne pourrit. Sous vos pas, la terre battue est noire et grasse — "
+                    "gorgee du sang de deux armees, elle n'a jamais seche. Par les "
+                    "fenetres du fond, on apercoit le bucher du val, dresse dans la "
+                    "cour arriere, pret depuis vingt ans, jamais allume. Au chevet du "
+                    "dernier lit, une lampe brule encore."
+                ),
+                "image": None,
+                "transitions": {"continue": "epreuve_de_la_panseuse"},
+            },
+            "epreuve_de_la_panseuse": {
+                "type": "enigme",
+                "text": (
+                    "Pres de la lampe, une haute silhouette se leve de son ouvrage : "
+                    "une femme au tablier raidi de sang seche, une aiguille d'os "
+                    "entre les doigts, le regard las de qui n'a pas dormi depuis "
+                    "vingt ans. 'Je suis la Panseuse des morts, voyageur. J'ai servi "
+                    "les deux armees, et je sers encore ce qu'il en reste : nul ne "
+                    "touche a mes morts ni au bucher du val sans repondre a mon "
+                    "epreuve. Ecoute : je suis la monnaie dont se paient toutes les "
+                    "guerres ; je cours sans jambes tant que l'homme vit, et je "
+                    "m'arrete avec lui ; ce val m'a bu trois jours et trois nuits, et "
+                    "il en est rouge encore. Qui suis-je ? Tu as trois chances.'"
+                ),
+                "image": None,
+                "max_attempts": 3,
+                "riddle_master": (
+                    "la Panseuse des morts, chirurgienne des deux armees restee au "
+                    "chevet du val depuis vingt ans pour recoudre et veiller ses "
+                    "morts. Voix douce et fatiguee, gestes economes ; digne et sans "
+                    "moquerie, elle pese chaque reponse comme on ausculte une plaie, "
+                    "et honore ceux qui connaissent le vrai prix de la guerre."
+                ),
+                "no_match_hint": (
+                    "La reponse est fausse. La Panseuse reprend son aiguille d'os "
+                    "sans un mot, et son regard las se detourne un peu plus."
+                ),
+                "failure_hint": (
+                    "C'etait la derniere chance : la Panseuse se leve de toute sa "
+                    "hauteur, pose son aiguille au chevet du lit, et denoue son "
+                    "tablier raidi comme on se prepare a une longue operation."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "repondre a l'enigme : le sang, le sang verse, le sang "
+                            "des soldats ou des armees"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne reponse : le sang, celui-la meme qui a "
+                            "rougi la terre du val, teint son ruisseau et gorge le "
+                            "sol de l'hopital — la monnaie dont les deux armees ont "
+                            "paye leur guerre. La Panseuse pose son aiguille et "
+                            "incline la tete."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer la panseuse, refuser son epreuve ou tenter "
+                            "d'atteindre les morts ou le bucher sans repondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'epreuve : la Panseuse pose son "
+                            "aiguille d'os au chevet du lit et se dresse entre lui et "
+                            "ses morts, sans colere."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "panseuse_combat",
+                    "ECHEC_FINAL": "panseuse_combat",
+                },
+            },
+            "panseuse_combat": {
+                "type": "combat",
+                "enemy_key": "panseuse_des_morts",
+                "intro_override": (
+                    "La Panseuse des morts s'avance entre les lits de camp, son "
+                    "tablier raidi de sang craquant comme une cuirasse. Elle ne "
+                    "montre ni haine ni peur : seulement la lassitude de celle qui a "
+                    "deja tout recousu — et qui defendra ses morts jusqu'au bout."
+                ),
+                "image": None,
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
+                "type": "narration",
+                # Recompense de la voie de la sagesse : paroles de la Panseuse — pas
+                # de secret de bestiaire (retour utilisateur du 2026-07-15).
+                "text": (
+                    "'Le sang, voyageur. Vingt ans que je le recouds dans des veines "
+                    "mortes, comme si je pouvais le rendre. La guerre se paie en sang "
+                    "— et tant qu'on l'oublie, elle se paie deux fois.' La Panseuse "
+                    "pose son aiguille d'os au chevet du dernier lit et vous mene au "
+                    "bucher du val. 'Tu connais le prix : tu n'es pas venu piller. "
+                    "Aide-moi a solder les comptes.' Ensemble, vous portez la flamme "
+                    "au bucher, et les morts des deux armees brulent enfin — "
+                    "recousus, entiers, en uniforme. La Panseuse monte veiller au "
+                    "milieu d'eux, droite dans les flammes, et le val, pour la "
+                    "premiere fois en vingt ans, se tait."
+                ),
+                "image": None,
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
+                "type": "narration",
+                "text": (
+                    "La Panseuse s'affaisse entre les lits de camp, son aiguille d'os "
+                    "encore aux doigts, et son tablier raidi se fend enfin comme une "
+                    "vieille ecorce. Vous portez seul la flamme au bucher du val : "
+                    "les morts des deux armees brulent, recousus et entiers, et la "
+                    "fumee couvre le vallon des jours durant. Le val se tait enfin — "
+                    "mais vous aurez brule avec eux la seule ame qui les a soignes "
+                    "jusqu'au bout."
                 ),
                 "image": None,
                 "transitions": {"continue": END_VICTORY},

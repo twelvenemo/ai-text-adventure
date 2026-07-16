@@ -199,6 +199,215 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    "fossoyeur_pendu": {
+        "name": "Fossoyeur pendu",
+        "intro": (
+            "Le fossoyeur pendu se dresse entre les tombes, la peau grise de terre, sa "
+            "pelle serree comme une arme. A son cou pend encore la corde de chanvre qui "
+            "l'a etrangle — sa main libre la ramene sans cesse contre sa poitrine, loin "
+            "de toute prise."
+        ),
+        "personality": (
+            "muet et methodique — un revenant qui continue sa besogne comme si la mort "
+            "n'etait qu'un contretemps ; ne parle jamais, seul un souffle rauque passe "
+            "par sa gorge broyee ; frappe avec la regularite d'un homme qui creuse, "
+            "sans hate ni colere ; ignore la douleur, mais protege d'instinct la corde "
+            "qui pend a son cou, la ramenant contre sa poitrine des qu'une main ou une "
+            "lame s'en approche"
+        ),
+        "max_hp": 100,
+        "max_stamina": 60,
+        "max_magic": 10,
+        "attack": (14, 22),
+        "weakness": "ENDURANCE",
+        "strength": "MAGIE",
+        "finisher": {
+            "id": "serrer_la_corde",
+            "description": (
+                "agripper, tirer ou serrer la corde de chanvre qui pend au cou du "
+                "fossoyeur — l'action doit saisir la corde elle-meme ; frapper ou "
+                "trancher le cou sans passer par la corde ne suffit pas"
+            ),
+            "victory_hint": (
+                "Les doigts se referment sur la corde de chanvre et tirent d'un coup "
+                "sec : le fossoyeur se cabre, retrouve un instant la danse de sa "
+                "pendaison, puis s'affaisse en travers de ses tombes, definitivement "
+                "immobile."
+            ),
+        },
+    },
+    "goule_du_charnier": {
+        "name": "Goule du charnier",
+        "intro": (
+            "Une goule du charnier se coule hors de l'ombre, echine tordue, doigts "
+            "trop longs termines de griffes noires. Elle avance par crochets prudents, "
+            "en decrivant un large detour pour eviter le benitier de pierre — ses "
+            "naseaux fument a l'approche de l'eau qui y dort."
+        ),
+        "personality": (
+            "affamee et rampante — glousse et renifle, tourne autour de sa proie par "
+            "crochets brusques, cherche les chairs plutot que le combat ; s'enhardit "
+            "des que sa proie saigne ; couarde face au sacre : recule en sifflant "
+            "devant tout ce qui est sanctifie, et ses chairs fument a l'approche de "
+            "l'eau benite du benitier, qu'elle garde toujours a bonne distance"
+        ),
+        "max_hp": 130,
+        "max_stamina": 70,
+        "max_magic": 15,
+        "attack": (16, 25),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+        # Finisher environnemental de fait : la goule n'apparait que dans la nef de la
+        # chapelle de Morteroche (les_brumes_de_morteroche), ou trone le benitier — le
+        # jour ou elle ressurgit ailleurs, prevoir un "finisher_override" par scene
+        # (meme patron que "intro_override").
+        "finisher": {
+            "id": "eau_benite",
+            "description": (
+                "asperger la goule avec l'eau benite du benitier, la lui jeter dessus "
+                "ou l'y plonger — l'action doit porter l'eau benite sur elle ; "
+                "brandir le benitier, la menacer ou l'acculer vers lui sans que l'eau "
+                "la touche ne suffit pas"
+            ),
+            "victory_hint": (
+                "L'eau benite mord ses chairs comme une braise : la goule s'embrase "
+                "d'une flamme pale et sans chaleur, se tord en hurlant entre les bancs "
+                "renverses et s'effondre en cendres grises."
+            ),
+        },
+    },
+    "dame_de_la_veillee": {
+        "name": "Dame de la Veillee",
+        "intro": (
+            "La Dame de la Veillee se leve d'entre les cierges, haute silhouette "
+            "voilee de deuil. Son voile ne laisse deviner aucun visage, et le froid "
+            "des tombes s'avance avec elle."
+        ),
+        "personality": (
+            "douce et funebre — derniere ame de Morteroche, restee apres la mort de "
+            "tous pour veiller les siens ; parle d'une voix grave et lointaine, sans "
+            "hate, comme au chevet d'un mourant ; combat par devoir de veilleuse, "
+            "sans haine ni cruaute, comme on ecarte un profanateur ; son voile de "
+            "deuil ne cache aucun corps et n'offre aucune prise — nul coeur, nul "
+            "visage, nul talisman a atteindre, seule l'usure peut dissiper son "
+            "etoffe ; devient d'un calme glacant quand elle est serieusement blessee, "
+            "et les cierges se couchent autour d'elle"
+        ),
+        # Pas de "finisher" : boss du scenario d'horreur (les_brumes_de_morteroche),
+        # une dure a cuire sans faille — sa voie intelligente est l'enigme de la peur
+        # (le combat est evitable). Calibree entre la doyenne (180) et l'archiviste
+        # (190), profil spectral comme l'archiviste (magie haute, endurance basse).
+        "max_hp": 185,
+        "max_stamina": 50,
+        "max_magic": 85,
+        "attack": (22, 33),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
+    "ecorche_errant": {
+        "name": "Ecorche errant",
+        "intro": (
+            "Un ecorche errant se dresse dans la boue : un patchwork d'hommes sans "
+            "peau, ou les uniformes des deux armees sont cousus a meme les muscles "
+            "par un gros fil noir. Une plainte a plusieurs voix sort de ses bouches, "
+            "et il se recroqueville d'instinct, comme pour soustraire ses coutures "
+            "aux lames."
+        ),
+        "personality": (
+            "informe et gemissant — un choeur de soldats morts gemit par ses bouches "
+            "multiples, dans les langues des deux armees ; frappe avec des membres "
+            "depareilles, sans technique, par paquets de masse morte ; les coups "
+            "s'enfoncent dans ses chairs molles sans paraitre le ralentir ; se "
+            "recroqueville pour proteger les grosses coutures de fil noir qui le "
+            "retiennent ensemble des qu'une lame s'en approche"
+        ),
+        "max_hp": 110,
+        "max_stamina": 70,
+        "max_magic": 10,
+        "attack": (15, 23),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+        "finisher": {
+            "id": "trancher_les_coutures",
+            "description": (
+                "trancher, couper ou tirer le gros fil noir de ses coutures — "
+                "l'action doit viser explicitement le fil ou les coutures ; "
+                "frapper, taillader ou entailler les chairs (meme des chairs "
+                "cousues) sans nommer le fil ou les coutures comme cible ne suffit "
+                "pas"
+            ),
+            "victory_hint": (
+                "Le fil noir cede d'un coup sec : les coutures filent une a une "
+                "comme une maille qui se defait, et l'ecorche s'eparpille en un "
+                "fatras de chairs et d'uniformes qui s'affaisse dans la boue, enfin "
+                "immobile et silencieux."
+            ),
+        },
+    },
+    "charognard_des_fosses": {
+        "name": "Charognard des fosses",
+        "intro": (
+            "Un charognard des fosses se hisse de son trou a viande, colosse voute "
+            "au cuir gris, la gueule encore pleine. Sa panse distendue, tendue a "
+            "craquer comme une outre trop pleine, ballotte sous lui — il se redresse "
+            "en la tenant haute, hors d'atteinte."
+        ),
+        "personality": (
+            "vorace et jaloux — ne se bat pas par colere mais pour defendre son "
+            "garde-manger ; grogne et deglutit la gueule pleine, charge par saccades "
+            "pesantes ; ses graisses epaisses etouffent les flammes et amortissent "
+            "les chocs ; garde sa panse distendue haute et hors d'atteinte, se "
+            "tournant toujours pour l'ecarter des pointes et des lames"
+        ),
+        "max_hp": 140,
+        "max_stamina": 80,
+        "max_magic": 5,
+        "attack": (17, 26),
+        "weakness": "ENDURANCE",
+        "strength": "MAGIE",
+        "finisher": {
+            "id": "crever_la_panse",
+            "description": (
+                "percer, crever ou eventrer la panse distendue du charognard — "
+                "l'action doit porter une pointe ou une lame dans la panse "
+                "elle-meme ; frapper son dos, sa tete ou ses membres ne suffit pas"
+            ),
+            "victory_hint": (
+                "La pointe s'enfonce dans la panse tendue a craquer : elle creve "
+                "comme une outre pourrie, dans un souffle de gaz et un torrent de "
+                "bile et de chairs digerees, et le charognard se vide sur place "
+                "avant de s'affaisser dans sa propre fange."
+            ),
+        },
+    },
+    "panseuse_des_morts": {
+        "name": "Panseuse des morts",
+        "intro": (
+            "La Panseuse des morts se leve de son ouvrage, haute silhouette au "
+            "tablier raidi de sang seche, une aiguille d'os entre les doigts. Elle "
+            "vous regarde comme on evalue une blessure."
+        ),
+        "personality": (
+            "lasse et digne — chirurgienne des deux armees restee au chevet du val "
+            "depuis vingt ans pour recoudre et veiller ses morts ; parle d'une voix "
+            "douce et fatiguee, comme au bord d'un lit de blesse ; combat par "
+            "serment envers ses morts, sans haine, avec l'economie de gestes d'une "
+            "praticienne qui connait chaque tendon et chaque artere ; son tablier "
+            "raidi de sang seche devie les lames comme une cuirasse, et elle n'est "
+            "cousue nulle part — nulle faille, nul fil a trancher sur elle, seule "
+            "l'usure peut en venir a bout ; devient d'une precision chirurgicale "
+            "quand elle est serieusement blessee"
+        ),
+        # Pas de "finisher" : boss du scenario gore (le_val_des_ecorches), une dure
+        # a cuire sans faille — sa voie intelligente est l'enigme du sang (le combat
+        # est evitable). Calibree entre l'archiviste (190) et le gardien (200).
+        "max_hp": 195,
+        "max_stamina": 60,
+        "max_magic": 75,
+        "attack": (23, 35),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
     "bandit_des_trois_chemins": {
         "name": "Bandit des trois chemins",
         "intro": "Un bandit surgit de derriere un rocher, lame courte au poing et sourire mauvais.",
