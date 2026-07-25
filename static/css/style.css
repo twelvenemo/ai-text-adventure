@@ -50,9 +50,9 @@ body {
 }
 
 /* ── Page de jeu (scene.html) : "table de jeu" ─────────────────────────────
-   Deux colonnes : le journal de partie (defilant, toute la narration s'accumule)
-   et la fiche laterale permanente (jauges, inventaire, ennemi). Contrainte a la
-   hauteur de l'ecran, seule la colonne du journal defile. Le menu et la fin de
+   Deux colonnes : le journal de partie (défilant, toute la narration s'accumule)
+   et la fiche latérale permanente (jauges, inventaire, ennemi). Contrainte à la
+   hauteur de l'écran, seule la colonne du journal défile. Le menu et la fin de
    partie restent des pages normales. */
 .page.scene-page {
     height: 100vh;
@@ -108,7 +108,7 @@ body {
     scrollbar-color: var(--border) transparent;
 }
 
-/* ── Entrees du journal ──────────────────────────────────────────────────── */
+/* ── Entrées du journal ──────────────────────────────────────────────────── */
 
 .entry {
     margin: 10px 0;
@@ -119,9 +119,9 @@ body {
     line-height: 1.55;
 }
 
-/* Le passe est estompe et legerement reduit ; seule l'entree .current (la narration
-   en cours) est en pleine couleur, avec un lisere dore luminescent, une lettrine et
-   un fondu a l'arrivee. */
+/* Le passé est estompé et légèrement réduit ; seule l'entrée .current (la narration
+   en cours) est en pleine couleur, avec un liseré doré luminescent, une lettrine et
+   un fondu à l'arrivée. */
 .entry-scene,
 .entry-narration {
     color: #767093;
@@ -139,8 +139,8 @@ body {
     text-shadow: 0 0 14px rgba(212, 175, 111, 0.10);
 }
 
-/* Lettrine d'enluminure sur la narration vivante — elle s'efface avec le passe
-   (markCurrent retire .current), comme une encre qui perd son eclat. */
+/* Lettrine d'enluminure sur la narration vivante — elle s'efface avec le passé
+   (markCurrent retire .current), comme une encre qui perd son éclat. */
 .entry.current p:first-of-type::first-letter {
     float: left;
     font-size: 2.9em;
@@ -180,14 +180,14 @@ body {
     font-weight: bold;
 }
 
-/* Annonce systeme discrete (bascule de fournisseur LLM) : informative, pas alarmante. */
+/* Annonce système discrète (bascule de fournisseur LLM) : informative, pas alarmante. */
 .entry-notice p {
     color: var(--muted);
     font-size: 0.82em;
     font-style: italic;
 }
 
-/* Separateur entre scenes : un astre entre deux filets qui s'evanouissent. */
+/* Séparateur entre scènes : un astre entre deux filets qui s'évanouissent. */
 .entry-divider {
     display: flex;
     align-items: center;
@@ -208,7 +208,7 @@ body {
 }
 
 /* Illustrations du livre : planches peintes pleine largeur, cadre d'or ancien et
-   halo arcanique — plus de rendu pixelise, place a la peinture epique. */
+   halo arcanique — plus de rendu pixelisé, place à la peinture épique. */
 .entry-image img {
     width: 100%;
     aspect-ratio: 16 / 9;
@@ -222,7 +222,7 @@ body {
     margin: 6px 0;
 }
 
-/* ── Fiche laterale ──────────────────────────────────────────────────────── */
+/* ── Fiche latérale ──────────────────────────────────────────────────────── */
 
 .side-panel {
     margin-bottom: 0;
@@ -270,7 +270,7 @@ body {
     text-align: center;
 }
 
-/* Petits ecrans : une seule colonne, la fiche (compacte) au-dessus du journal. */
+/* Petits écrans : une seule colonne, la fiche (compacte) au-dessus du journal. */
 @media (max-width: 860px) {
     .game-layout {
         grid-template-columns: 1fr;
@@ -459,7 +459,7 @@ button.secondary:hover:not(:disabled) {
     color: var(--text);
 }
 
-/* ── Menu des scenarios : des couvertures de grimoire ────────────────────── */
+/* ── Menu des scénarios : des couvertures de grimoire ────────────────────── */
 
 .menu-list {
     display: flex;

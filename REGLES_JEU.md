@@ -23,13 +23,13 @@ Un **scénario** (`scenario.py`, dict `SCENARIOS`) est un **graphe de scènes id
 ```python
 SCENARIOS = {
     "<scenario_key>": {
-        "start": "<id de la scene de depart>",
+        "start": "<id de la scène de départ>",
         "scenes": {
             "<id>": {
                 "type": "narration" | "combat" | "narrative" | "enigme" | "rest",
-                ...             # champs specifiques au type
-                "image": None,  # reserve pour une future illustration par scene
-                "transitions": {"<issue>": "<id de la scene suivante ou fin>"},
+                ...             # champs spécifiques au type
+                "image": None,  # réservé pour une future illustration par scène
+                "transitions": {"<issue>": "<id de la scène suivante ou fin>"},
             },
             ...
         },
@@ -57,7 +57,7 @@ Un scénario est tiré au hasard parmi `SCENARIOS` à chaque lancement (`main.py
 
 **Champ `image` (réservé).** Chaque scène porte déjà un champ `image` (toujours `None` pour l'instant) — l'adressage par id (plutôt que par position dans une liste) est ce qui permettra, plus tard, d'associer une illustration à une scène précise sans nouvelle migration de structure.
 
-**Scènes narratives — consequences.** Chaque scène narrative définit `reward` (ressource + montant, gagné en cas de `REUSSITE`) et `penalty` (dégâts PV, subis en cas d'`ECHEC`). Sur `PARTIEL`, les deux s'appliquent à moitié — cohérent avec la philosophie "les deux camps sont touchés" déjà en place pour le combat (§1.6).
+**Scènes narratives — conséquences.** Chaque scène narrative définit `reward` (ressource + montant, gagné en cas de `REUSSITE`) et `penalty` (dégâts PV, subis en cas d'`ECHEC`). Sur `PARTIEL`, les deux s'appliquent à moitié — cohérent avec la philosophie "les deux camps sont touchés" déjà en place pour le combat (§1.6).
 
 **Scènes narratives — deux modes de résolution (`resolution`, optionnel sur la scène) :**
 
@@ -163,7 +163,7 @@ Chaque ennemi **non-boss** porte un champ **`finisher`** (bestiaire.py) : une fa
 
 ### 1.8 Formule de dégâts et contre-attaque (calculées en Python, jamais par le LLM)
 
-**Dégâts infliges à l'ennemi** (uniquement `ATTACK` / `USE_ITEM`) : pourcentage aléatoire des PV max de l'ennemi selon l'intensité **effective** (après dégradation éventuelle), multiplié par le facteur force/faiblesse, multiplié par le facteur du jet (`REUSSITE` ×1.0, `PARTIEL` ×0.6, `ECHEC` ×0).
+**Dégâts infligés à l'ennemi** (uniquement `ATTACK` / `USE_ITEM`) : pourcentage aléatoire des PV max de l'ennemi selon l'intensité **effective** (après dégradation éventuelle), multiplié par le facteur force/faiblesse, multiplié par le facteur du jet (`REUSSITE` ×1.0, `PARTIEL` ×0.6, `ECHEC` ×0).
 
 **Contre-attaque de l'ennemi — l'ennemi frappe à chaque tour** (équilibrage 2026-07-13 ; avant, il ne frappait QUE sur `PARTIEL`/`ECHEC`, ce qui vidait le combat de toute tension). Sa riposte tire dans la fourchette **`attack` propre à chaque fiche du bestiaire** (§1.9 — un boss frappe bien plus fort qu'un gobelin ; repli sur 8–18 si le champ manque, ex. session web entamée avant l'ajout). L'ennemi puise dans son endurance puis sa magie à chaque riposte (coût fixe de 12) ; plus il est fatigué (jauge basse), plus sa riposte faiblit — avec un plancher (×0.4) pour qu'il garde toujours un minimum de mordant. Un combat qui s'éternise use l'ennemi, mais chaque tour de plus coûte des PV : s'éterniser n'est plus gratuit.
 
@@ -270,7 +270,7 @@ Le code applique immédiatement `combat.resolve_action()` sur ce résultat et ca
 
 ```json
 {
-  "narrative": "texte immersif en francais, 2-4 phrases, strictement coherent avec le resultat mecanique (mort si victory, chute si defeat, etc.)"
+  "narrative": "texte immersif en français, 2-4 phrases, strictement cohérent avec le résultat mécanique (mort si victory, chute si defeat, etc.)"
 }
 ```
 
@@ -287,7 +287,7 @@ Ces données permettent au LLM de calibrer l'intensité dramatique (une égratig
 
 ```json
 {
-  "narrative": "texte immersif en francais, 2-4 phrases",
+  "narrative": "texte immersif en français, 2-4 phrases",
   "roll_outcome": "REUSSITE | PARTIEL | ECHEC"
 }
 ```
@@ -296,7 +296,7 @@ Ces données permettent au LLM de calibrer l'intensité dramatique (une égratig
 
 ```json
 {
-  "matched_trigger": "<id d'un declencheur de la scene> | AUCUN"
+  "matched_trigger": "<id d'un déclencheur de la scène> | AUCUN"
 }
 ```
 
@@ -306,7 +306,7 @@ Seul cet appel voit la liste des déclencheurs (`[DECLENCHEURS]` dans le message
 
 ```json
 {
-  "narrative": "texte immersif en francais, 2-4 phrases, coherent avec le resultat mecanique, sans jamais reveler la solution en cas d'echec"
+  "narrative": "texte immersif en français, 2-4 phrases, cohérent avec le résultat mécanique, sans jamais révéler la solution en cas d'échec"
 }
 ```
 
@@ -337,11 +337,11 @@ Le code seul détient et modifie l'état réel des jauges — jamais le LLM. Les
     "text": "...",                      # situation affichée au joueur
     "triggers": [
         {
-            "id": "ouvrir_avec_cle",     # cle de transition si le declencheur reussit
-            "match": "introduire ou tourner une cle dans la serrure",  # solution canonique (matching semantique)
-            "requires_items": ["cle_rouillee"],   # optionnel : objets requis (verifies par le code)
-            "gives_item": "arme_arcanique",       # optionnel : objet ajoute a l'inventaire
-            "outcome_hint": "...",                # factuel, pour la narration de reussite
+            "id": "ouvrir_avec_cle",     # clé de transition si le déclencheur réussit
+            "match": "introduire ou tourner une clé dans la serrure",  # solution canonique (matching sémantique)
+            "requires_items": ["cle_rouillee"],   # optionnel : objets requis (vérifiés par le code)
+            "gives_item": "arme_arcanique",       # optionnel : objet ajouté à l'inventaire
+            "outcome_hint": "...",                # factuel, pour la narration de réussite
             "missing_hint": "...",                # factuel, pour la narration "bonne approche mais objet manquant"
         },
         ...
@@ -753,3 +753,24 @@ Idempotence : si `gives_item` désigne un objet déjà possédé (ex : refouille
 - **Nouvelles planches d'ambiance (10)** — une ou deux scènes fortes par scénario, nommées par id de scène (convention `scene_image_path()`, branchables sans mapping), avec priorité aux scènes où **l'indice de l'énigme est dans le décor** (l'image devient un indice de plus) : cavernes `coffre` + `salle_du_tresor`, golem `porte` + `sanctuaire`, pont `corde_fragile` (le torrent au fond du ravin), Morteroche `grand_rue` (portes griffées de l'intérieur) + `nef` (les morts sans blessure), val `champ_dossements` + `salle_des_blesses` (le sol gorgé de sang, le bûcher par les fenêtres), ruse `piste_forestiere`.
 - **Compte : 23 → 33 images** (6 intros, 11 réussites, 6 morts, 10 ambiances). **Tout l'existant est à régénérer, y compris les 4 images du pont** produites en style peinture épique. Formats inchangés (intro 2K/1080p, le reste 960×540, JPEG/WebP si PNG trop lourd) ; TODO.md mis à jour (génération + branchement `app.py` étendu aux planches d'ambiance : afficher l'image de toute scène dont le fichier existe).
 - **Vérifié** : 33 chemins d'images, style commun présent dans chaque prompt, zéro reste de l'ancien style, et tous les ids d'ambiance correspondent à des scènes existantes du graphe (contrôle scripté).
+
+### 2026-07-24 — Correctif : accents manquants dans tout le texte français
+- **Signalement utilisateur** : le texte du jeu est difficile à lire, les accents sont absents.
+- **Diagnostic** : `scenario.py`, `bestiaire.py`, `app.py`, `main.py`, `combat.py`, `llm_providers.py`, les templates HTML/CSS et quelques blocs d'exemple de ce fichier avaient été rédigés **sans aucun accent** — les fichiers étaient déjà en UTF-8 correct, le texte lui-même en était dépourvu. `TODO.md` et ce fichier (hors les blocs d'exemple copiés depuis `scenario.py`) étaient déjà corrects, rédigés plus tard.
+- **Correctif** : restauration outillée (dictionnaire hunspell fr_FR filtré aux mots sans ambiguïté) puis relecture manuelle complète des six fichiers Python et des gabarits pour trancher chaque homographe ambigu (a/à, ou/où, la/là, et une trentaine de participes passés déguisés en présent, ex. « pose » vs « posé », « cede » vs « cédé »/« cède » selon le contexte). Les identifiants de code (clés de scène, slugs) n'ont jamais été touchés (comparaison AST avant/après).
+- **Vérifié** : import des six modules, six scénarios et bestiaire intacts, parcours `/` → `/start` → `/play` via le client de test Flask, texte rendu correctement accentué.
+
+### 2026-07-24 — Nouveau scénario de science-fiction : Le Vaisseau Fantôme (§1.9, §1.9bis)
+- **Demande utilisateur** : créer une histoire de science-fiction sur le modèle du pont (piste notée au TODO depuis le 2026-07-16).
+- **`le_vaisseau_fantome`** (7 scènes, 84 au total) — premier scénario de science-fiction, construit d'emblée sur le modèle du pont (le plus court des modèles, sans fouille/boucle de clé) : un vaisseau-monde disparu depuis quatre siècles, dérivant en silence. Ce qui a mis fin à l'équipage n'est ni une créature ni un accident : c'est **le vide** lui-même. Parcours : intro (silence « plus profond qu'aucun silence ») → `sas_endommage` (jugement, l'air qui fuit « vers le vide ») → **Drone de maintenance** → `epreuve_de_la_conscience`.
+- **L'épreuve de la Conscience** (énigme, `max_attempts: 3`, `riddle_master`) : « je n'ai ni bouche ni poumons, et pourtant j'avale tout ce qui respire ; je suis plus froid que la mort et plus silencieux qu'une tombe ; je n'ai pas de fond, et pourtant chaque chose finit par m'y trouver ; entre les étoiles, je suis tout ce qui reste » → **le vide**. L'indice est semé sur tout le parcours (silence de l'intro, air qui fuit au sas, énoncé même de l'épreuve). Bonne réponse → `epilogue_sagesse` (la Conscience révèle la mémoire de bord et s'éteint dans un silence « presque paisible » — aucun secret de bestiaire) ; `defier` ou `ECHEC_FINAL` → `conscience_combat` → `epilogue_combat`.
+- **Deux nouvelles fiches au bestiaire** : **Drone de maintenance** (115 PV, attaque 14–22, faiblesse MAGIE / force ENDURANCE ; finisher `griller_le_noyau`, tell : le noyau énergétique qui pulse sur son dos, « le seul signe qu'il fonctionne encore ») ; **Conscience de l'Horizon** (boss, **pas de finisher**, incorporelle — tell dans l'intro : elle « n'a pas de corps », elle est « partout à la fois dans les parois du vaisseau » : 188 PV, endurance 45, magie 90, attaque 23–34 — calibrée entre la Dame de la Veillée 185 et l'Archiviste 190, profil spectral comme eux).
+- **Vérifié** : intégrité du graphe (7 scénarios, 84 scènes : transitions, déclencheurs, ECHEC_FINAL, ennemi connu, atteignabilité depuis `start`) ; simulation Monte-Carlo (8000 combats × 4 profils) : drone 1,6–4,3 % de morts selon profil, Conscience seule 7,7 % (profil avisé) à 31,5 % (profil prudent), 18,4 % au profil équilibré (comparable au gardien) ; enchaînement drone → Conscience sans repos ~75 % de morts (chemin combat volontairement punitif, l'énigme reste la vraie porte de sortie) ; **matching réel Groq 15/15** — énigme du vide (« le vide/l'espace/le néant » acceptés ; « le silence », « la mort », « les étoiles », « le froid » refusés) et finisher du drone (viser le noyau matche ; viser le bras, la lentille, ou le pousser dans le vide par la brèche — absent de sa description — ne matchent pas) ; narration réelle du `riddle_master` sur une mauvaise réponse (« le silence ») : la Conscience confronte la proposition sans révéler la solution.
+- Documentation : docs/scenarios/le_vaisseau_fantome.md, tableau du README des scénarios, TODO.md.
+
+### 2026-07-25 — Correctif : jetons d'enum accentués dans les prompts (régression du correctif accents)
+- **Signalement utilisateur** : erreur 400 `tool_use_failed` en jeu sur une scène narrative du Vaisseau Fantôme — le modèle répondait `"roll_outcome": "RÉUSSITE"` alors que le schéma n'accepte que `REUSSITE`.
+- **Diagnostic** : la restauration des accents du 2026-07-24 avait accentué les **littéraux d'enum cités dans les textes de prompt** (règles et exemples few-shot : `RÉUSSITE`, `ÉCHEC`, `DÉFEND`) alors que les schémas JSON étaient restés — correctement — sans accent. Le modèle imite les exemples, la validation refuse sa réponse.
+- **Correctif** : tous les jetons cités dans les prompts, commentaires et contextes mécaniques réalignés sur les valeurs exactes des enums (`REUSSITE`, `ECHEC`, `DEFEND`) dans `llm_providers.py`, `main.py`, `combat.py`, `scenario.py`. Règle à retenir : **tout littéral que le modèle doit produire s'écrit exactement comme dans le schéma, accents compris** — les futurs passages d'orthographe ne doivent jamais toucher les jetons en capitales.
+- **En plus** : le modèle produit parfois (~1 tirage sur 10 au pire) un appel d'outil malformé (JSON cassé) → même erreur 400 côté joueur. `OpenAIProvider._call_tool` (hérité par Groq/Ollama) fait désormais **une unique relance** sur `tool_use_failed` ; toute autre erreur 400 remonte immédiatement.
+- **Vérifié** : imports, schémas et prompts sans jeton accentué (assertions scriptées) ; matching réel Groq — 10/10 tirages narratifs valides sur la scène fautive, classification `DEFEND` correcte ; relance testée sur client factice (3 cas : relance puis succès, autre 400 sans relance, double échec remonte après 2 tentatives).

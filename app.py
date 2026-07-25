@@ -1,27 +1,27 @@
 """
-Interface web (Flask) : un menu pour choisir le scenario, puis un ecran de jeu en
-"table de jeu" — un JOURNAL DE PARTIE ou toute la narration s'accumule comme un livre
-qui s'ecrit (les scenes passees restent lisibles en defilant, estompees), la narration
+Interface web (Flask) : un menu pour choisir le scenario, puis un écran de jeu en
+"table de jeu" — un JOURNAL DE PARTIE où toute la narration s'accumule comme un livre
+qui s'écrit (les scènes passées restent lisibles en défilant, estompées), la narration
 en cours est mise en valeur (encadre + fondu), et une fiche permanente (jauges,
-inventaire, ennemi) occupe la colonne laterale.
+inventaire, ennemi) occupe la colonne latérale.
 
-Reutilise integralement le moteur de jeu existant (main.py / combat.py / bestiaire.py /
-scenario.py) sans dupliquer la logique de resolution. L'etat de la partie en cours vit
+Réutilise intégralement le moteur de jeu existant (main.py / combat.py / bestiaire.py /
+scenario.py) sans dupliquer la logique de résolution. L'état de la partie en cours vit
 dans la session Flask (cookie signe) : "scenario_key", "current_scene_id", "player",
 "enemy", "messages", "last_turn", "puzzle_attempts", "game_id".
 
-Le journal, lui, vit COTE CLIENT (DOM + sessionStorage, cle par game_id) : le cookie de
-session est limite a ~4 Ko, y stocker l'historique complet le ferait deborder. Chaque
-POST /play repond en JSON :
-- {"entries": [fragments HTML a AJOUTER au journal], "panel": fragment HTML de la fiche
-  laterale, "form": "action" | "continue"} — le JS de scene.html ajoute les entrees au
-  journal (il ne remplace plus l'ecran), met a jour la fiche, regle le formulaire, et
-  sauvegarde le journal dans sessionStorage pour survivre a un rafraichissement ;
-- ou {"redirect": url} en fin de partie (le JS purge alors le journal sauvegarde).
+Le journal, lui, vit CÔTÉ CLIENT (DOM + sessionStorage, clé par game_id) : le cookie de
+session est limite à ~4 Ko, y stocker l'historique complet le ferait déborder. Chaque
+POST /play répond en JSON :
+- {"entries": [fragments HTML à AJOUTER au journal], "panel": fragment HTML de la fiche
+  latérale, "form": "action" | "continue"} — le JS de scène.html ajoute les entrées au
+  journal (il ne remplace plus l'écran), met à jour la fiche, règle le formulaire, et
+  sauvegarde le journal dans sessionStorage pour survivre à un rafraichissement ;
+- ou {"redirect": url} en fin de partie (le JS purge alors le journal sauvegardé).
 
-Direction "peu d'images" : seules subsistent l'image epique d'ouverture du scenario
-(premiere entree du journal) et les images de fin de combat (ennemi vaincu / heros
-vaincu), inserees comme des illustrations dans le livre. Tout le reste est du texte.
+Direction "peu d'images" : seules subsistent l'image épique d'ouverture du scenario
+(première entrée du journal) et les images de fin de combat (ennemi vaincu / héros
+vaincu), insérées comme des illustrations dans le livre. Tout le reste est du texte.
 """
 
 import os
@@ -54,33 +54,33 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY") or "dev-cle-non-secrete-a-changer
 provider = get_provider()
 
 END_MESSAGES = {
-    END_VICTORY: ("victoire", "Vous avez triomphe ! VICTOIRE FINALE."),
+    END_VICTORY: ("victoire", "Vous avez triomphé ! VICTOIRE FINALE."),
     END_DEFEAT: ("defaite", "GAME OVER."),
-    END_FLEE: ("fuite", "Vous quittez les lieux, la quete reste inachevee."),
+    END_FLEE: ("fuite", "Vous quittez les lieux, la quête reste inachevée."),
 }
 
 
 def friendly_error_message(exc: Exception) -> str:
-    """Traduit une erreur d'appel LLM en message clair pour le joueur, plutot que le
-    JSON brut renvoye par les SDK. Le repli entre fournisseurs est transparent
+    """Traduit une erreur d'appel LLM en message clair pour le joueur, plutôt que le
+    JSON brut renvoyé par les SDK. Le repli entre fournisseurs est transparent
     (llm_providers.FallbackProvider) : une erreur n'arrive ici que si TOUS les
-    fournisseurs de la chaine ont echoue par quota (AllProvidersExhaustedError,
-    message deja redige pour le joueur) ou sur une vraie erreur inattendue."""
+    fournisseurs de la chaine ont échoué par quota (AllProvidersExhaustedError,
+    message déjà rédigé pour le joueur) ou sur une vraie erreur inattendue."""
     if isinstance(exc, AllProvidersExhaustedError):
         return str(exc)
     if is_quota_error(exc):
         return (
-            "Le fournisseur LLM a atteint sa limite de requetes (quota par minute ou "
-            "par jour). Attends quelques instants avant de reessayer, ou renseigne "
+            "Le fournisseur LLM a atteint sa limite de requêtes (quota par minute ou "
+            "par jour). Attends quelques instants avant de réessayer, ou renseigne "
             "LLM_FALLBACK_PROVIDERS dans .env pour basculer automatiquement sur "
-            "d'autres fournisseurs en cas de quota epuise."
+            "d'autres fournisseurs en cas de quota épuisé."
         )
     return f"Erreur inattendue : {exc}"
 
 
 def llm_notice_entries() -> list:
-    """Annonces du FallbackProvider (bascule de fournisseur, quota epuise) accumulees
-    pendant les appels LLM du tour, restituees comme entrees de journal discretes."""
+    """Annonces du FallbackProvider (bascule de fournisseur, quota épuisé) accumulées
+    pendant les appels LLM du tour, restituées comme entrées de journal discrètes."""
     pop_notices = getattr(provider, "pop_notices", None)
     if not pop_notices:
         return []
@@ -89,7 +89,7 @@ def llm_notice_entries() -> list:
 
 def static_url_if_exists(rel: str):
     """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — les
-    nouvelles scenes (et les nouveaux ennemis) n'ont plus vocation a etre tous
+    nouvelles scènes (et les nouveaux ennemis) n'ont plus vocation à être tous
     illustres (direction "peu d'images")."""
     if not os.path.exists(os.path.join(app.static_folder, rel)):
         return None
@@ -101,7 +101,7 @@ def image_url(scenario_key: str, scene_id: str, scene: dict):
 
 
 def current_scenario_and_scene():
-    """Renvoie (scenario_key, scenario, scene_id, scene) pour la partie en cours, ou
+    """Renvoie (scenario_key, scenario, scene_id, scène) pour la partie en cours, ou
     (None, None, None, None) si aucune partie n'est en cours dans la session."""
     scenario_key = session.get("scenario_key")
     if scenario_key is None or scenario_key not in SCENARIOS:
@@ -111,7 +111,7 @@ def current_scenario_and_scene():
     return scenario_key, scenario, scene_id, scenario["scenes"][scene_id]
 
 
-# ─── Journal de partie : construction des entrees ─────────────────────────────
+# ─── Journal de partie : construction des entrées ─────────────────────────────
 
 def render_entry(e: dict) -> str:
     return render_template("_entry.html", e=e)
@@ -122,9 +122,9 @@ def render_entries(entries: list) -> list:
 
 
 def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scene: dict) -> list:
-    """Entrees de journal a l'entree d'une scene : texte d'ouverture, precede de
-    l'image epique du scenario s'il s'agit de sa scene de depart, suivi des gains de
-    repos le cas echeant. Le separateur entre scenes est ajoute par l'appelant."""
+    """Entrées de journal à l'entrée d'une scène : texte d'ouverture, précédé de
+    l'image épique du scenario s'il s'agit de sa scène de départ, suivi des gains de
+    repos le cas échéant. Le séparateur entre scènes est ajoute par l'appelant."""
     entries = []
     if scene_id == scenario["start"]:
         src = image_url(scenario_key, scene_id, scene)
@@ -149,15 +149,15 @@ def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scen
 
 
 def last_turn_entries(last_turn: dict, enemy: dict) -> list:
-    """Entrees de journal correspondant au resultat d'un tour deja resolu (stocke dans
-    la session). Utilise a la fois au moment du POST (nouvelles entrees a ajouter) et
-    au rechargement de la page (re-amorcage du journal si sessionStorage est vide)."""
+    """Entrées de journal correspondant au résultat d'un tour déjà résolu (stocke dans
+    la session). Utilise à la fois au moment du POST (nouvelles entrées à ajouter) et
+    au rechargement de la page (re-amorçage du journal si sessionStorage est vide)."""
     entries = []
     kind = last_turn.get("kind")
 
     if kind == "narrative":
         entries.append({"type": "narration", "text": last_turn["narrative"]})
-        entries.append({"type": "result", "text": f"Resultat : {last_turn['roll_outcome']}"})
+        entries.append({"type": "result", "text": f"Résultat : {last_turn['roll_outcome']}"})
         if last_turn.get("reward_applied"):
             pool_key, amount = last_turn["reward_applied"]
             entries.append({"type": "result", "css": "reward", "text": f"+{amount} {pool_key}"})
@@ -176,21 +176,21 @@ def last_turn_entries(last_turn: dict, enemy: dict) -> list:
         resolution = last_turn["resolution"]
         entries.append({"type": "narration", "text": result["narrative"]})
         if resolution.get("finisher_hint"):
-            entries.append({"type": "result", "css": "reward", "text": "Mise a mort ! Vous avez perce la faille de la creature."})
+            entries.append({"type": "result", "css": "reward", "text": "Mise à mort ! Vous avez percé la faille de la créature."})
         else:
             entries.append({
                 "type": "result",
                 "text": (
-                    f"{result['action_category']} (intensite {resolution['effective_intensity']}, "
+                    f"{result['action_category']} (intensité {resolution['effective_intensity']}, "
                     f"ressource {result['resource_type']}) — jet : {result['roll_outcome']} — "
-                    f"degats infliges {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
+                    f"dégâts infligés {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
                 ),
             })
         if resolution.get("resource_note"):
             entries.append({"type": "result", "text": resolution["resource_note"]})
 
         # Illustration de fin de combat (si elle existe) : une ponctuation dramatique
-        # inseree dans le livre, pas une image de scene.
+        # insérée dans le livre, pas une image de scène.
         trigger = last_turn.get("transition_outcome")
         death_img = None
         if trigger == "victory" and enemy:
@@ -204,8 +204,8 @@ def last_turn_entries(last_turn: dict, enemy: dict) -> list:
 
 
 def current_form_mode(scene: dict, last_turn: dict) -> str:
-    """"continue" quand la seule soumission possible est le bouton Continuer (scene
-    sans action, ou resultat de tour en attente de transition), "action" sinon."""
+    """"continue" quand la seule soumission possible est le bouton Continuer (scène
+    sans action, ou résultat de tour en attente de transition), "action" sinon."""
     if scene["type"] in ("narration", "rest"):
         return "continue"
     pending = last_turn or {}
@@ -217,7 +217,7 @@ def current_form_mode(scene: dict, last_turn: dict) -> str:
 
 
 def render_sidebar() -> str:
-    """Fragment HTML de la fiche laterale (titre, jauges, inventaire, ennemi)."""
+    """Fragment HTML de la fiche latérale (titre, jauges, inventaire, ennemi)."""
     scenario_key, _, _, _ = current_scenario_and_scene()
     player = session["player"]
     return render_template(
@@ -230,17 +230,17 @@ def render_sidebar() -> str:
 
 
 def error_response(exc: Exception):
-    """Reponse JSON pour une erreur d'appel LLM : une entree de journal (precedee des
-    annonces de bascule eventuelles), l'etat du jeu n'est pas modifie, le joueur peut
+    """Réponse JSON pour une erreur d'appel LLM : une entrée de journal (précédée des
+    annonces de bascule éventuelles), l'état du jeu n'est pas modifié, le joueur peut
     simplement retenter son action."""
     entries = llm_notice_entries()
-    entries.append({"type": "error", "text": friendly_error_message(exc) + " (reessaie ton action)"})
+    entries.append({"type": "error", "text": friendly_error_message(exc) + " (réessaie ton action)"})
     return jsonify(entries=render_entries(entries), panel=render_sidebar(), form="action")
 
 
 def enter_scene(scene_id: str, scene: dict) -> None:
-    """Applique les effets automatiques d'entree dans une scene (restauration de repos,
-    instanciation de l'ennemi) et reinitialise l'etat propre a la scene precedente."""
+    """Applique les effets automatiques d'entrée dans une scène (restauration de repos,
+    instanciation de l'ennemi) et réinitialise l'état propre à la scène précédente."""
     session["current_scene_id"] = scene_id
     session["enemy"] = None
     session["messages"] = []
@@ -282,8 +282,8 @@ def start(scenario_key: str):
     session.clear()
     session["scenario_key"] = scenario_key
     session["player"] = new_player()
-    # Identifiant de partie : cle du journal sauvegarde cote client (sessionStorage),
-    # pour qu'une nouvelle partie ne reaffiche jamais le journal de la precedente.
+    # Identifiant de partie : clé du journal sauvegardé côté client (sessionStorage),
+    # pour qu'une nouvelle partie ne reaffiche jamais le journal de la précédente.
     session["game_id"] = uuid.uuid4().hex[:12]
     enter_scene(start_id, scenario["scenes"][start_id])
     return redirect(url_for("play"))
@@ -291,9 +291,9 @@ def start(scenario_key: str):
 
 @app.route("/play", methods=["GET"])
 def play():
-    """Rendu complet de la page — au premier chargement ou a un rafraichissement. Le
-    journal est amorce avec la scene courante (+ le dernier resultat en attente) ; si
-    le client a un journal plus complet en sessionStorage, son JS le restaure."""
+    """Rendu complet de la page — au premier chargement ou à un rafraichissement. Le
+    journal est amorcé avec la scène courante (+ le dernier résultat en attente) ; si
+    le client à un journal plus complet en sessionStorage, son JS le restaure."""
     scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
     if scenario_key is None:
         return redirect(url_for("menu"))
@@ -318,11 +318,11 @@ def play():
 
 @app.route("/play", methods=["POST"])
 def play_post():
-    """Chaque scene a action (narrative/enigme/combat) se joue en deux temps : une
-    soumission calcule le resultat et l'AJOUTE au journal sans avancer ; c'est la
-    soumission suivante (bouton "Continuer" une fois le resultat lu, quand le tour est
-    terminal) qui declenche la transition et ajoute l'ouverture de la scene suivante.
-    narration/rest n'ont que le "Continuer". Reponse : JSON (voir le docstring de
+    """Chaque scène à action (narrative/énigme/combat) se joue en deux temps : une
+    soumission calcule le résultat et l'AJOUTE au journal sans avancer ; c'est la
+    soumission suivante (bouton "Continuer" une fois le résultat lu, quand le tour est
+    terminal) qui déclenche la transition et ajoute l'ouverture de la scène suivante.
+    narration/rest n'ont que le "Continuer". Réponse : JSON (voir le docstring de
     module)."""
     scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
     if scenario_key is None:
@@ -332,7 +332,7 @@ def play_post():
     action_text = request.form.get("action_text", "").strip()
     pending = session.get("last_turn")
 
-    # ── Soumission "Continuer" : transition vers la scene suivante ──────────
+    # ── Soumission "Continuer" : transition vers la scène suivante ──────────
     if current_form_mode(scene, pending) == "continue":
         if scene["type"] in ("narration", "rest"):
             outcome = "continue"
@@ -393,9 +393,9 @@ def play_post():
             ]
             narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
         except Exception as exc:
-            # apply_puzzle_attempt a pu ajouter un objet avant que la narration echoue :
-            # on le retire pour que la tentative rejouee reparte d'un etat propre (le
-            # compteur d'essais, lui, n'est pas sauve dans ce cas).
+            # apply_puzzle_attempt a pu ajouter un objet avant que la narration échoue :
+            # on le retire pour que la tentative rejouée reparte d'un état propre (le
+            # compteur d'essais, lui, n'est pas sauvé dans ce cas).
             if summary and summary["item_gained"]:
                 player["inventory"].remove(summary["item_gained"])
             return error_response(exc)
@@ -472,11 +472,11 @@ def quit_game():
 
 @app.route("/llm-status", methods=["GET"])
 def llm_status():
-    """Etat de credit des fournisseurs LLM de la chaine de repli. Par defaut : l'etat
-    connu (gratuit, base sur les erreurs deja rencontrees). Avec ?probe=1 : chaque
-    fournisseur est activement interroge par un appel minimal d'un token (aucun
-    fournisseur n'expose de solde consultable par API — c'est la seule verification
-    fiable), ce qui consomme une requete minuscule par fournisseur."""
+    """État de crédit des fournisseurs LLM de la chaine de repli. Par défaut : l'état
+    connu (gratuit, base sur les erreurs déjà rencontrées). Avec ?probe=1 : chaque
+    fournisseur est activement interrogé par un appel minimal d'un token (aucun
+    fournisseur n'expose de solde consultable par API — c'est la seule vérification
+    fiable), ce qui consomme une requête minuscule par fournisseur."""
     method_name = "probe" if request.args.get("probe") else "status"
     status_fn = getattr(provider, method_name, None)
     if status_fn is None:
@@ -485,7 +485,7 @@ def llm_status():
 
 
 if __name__ == "__main__":
-    # host="0.0.0.0" : indispensable en conteneur Docker (127.0.0.1 par defaut
+    # host="0.0.0.0" : indispensable en conteneur Docker (127.0.0.1 par défaut
     # n'accepterait que les connexions internes au conteneur, invisibles depuis
-    # l'exterieur malgre le mapping de port dans docker-compose.yml).
+    # l'extérieur malgré le mapping de port dans docker-compose.yml).
     app.run(host="0.0.0.0", port=5000, debug=True)

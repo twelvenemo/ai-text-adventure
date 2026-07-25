@@ -1,12 +1,12 @@
-{# Une entree du journal de partie. Rendue cote serveur (ici) puis AJOUTEE au journal
-   par le JS de scene.html — jamais remplacee. Types :
-   - scene     : texte d'ouverture d'une scene (candidat a la mise en valeur "current")
-   - narration : narration du Maitre du Jeu (candidat a la mise en valeur "current")
-   - action    : action tapee par le joueur, restituee comme dans un livre-jeu
-   - result    : ligne mecanique (jet, degats, objet, essais restants) — css: reward/penalty
-   - image     : illustration (intro epique du scenario, issue de combat)
-   - divider   : separateur entre deux scenes
-   - notice    : annonce systeme discrete (bascule de fournisseur LLM, quota epuise)
+{# Une entrée du journal de partie. Rendue côté serveur (ici) puis AJOUTÉE au journal
+   par le JS de scene.html — jamais remplacée. Types :
+   - scene     : texte d'ouverture d'une scène (candidat à la mise en valeur "current")
+   - narration : narration du Maître du Jeu (candidat à la mise en valeur "current")
+   - action    : action tapée par le joueur, restituée comme dans un livre-jeu
+   - result    : ligne mécanique (jet, dégâts, objet, essais restants) — css: reward/penalty
+   - image     : illustration (intro épique du scénario, issue de combat)
+   - divider   : séparateur entre deux scènes
+   - notice    : annonce système discrète (bascule de fournisseur LLM, quota épuisé)
    - error     : erreur d'appel LLM #}
 {% if e.type == "scene" %}
 <div class="entry entry-scene"><p>{{ e.text }}</p></div>

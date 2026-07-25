@@ -1,12 +1,12 @@
 """
 Prototype de boucle de jeu pour l'AI Text Adventure.
-Moteur de scenario : traverse un graphe de scenes reutilisables (combat / narrative /
-rest / narration), chaque scene menant vers la suivante selon son issue (comme un livre
-dont vous etes le heros).
+Moteur de scenario : traverse un graphe de scènes réutilisables (combat / narrative /
+rest / narration), chaque scène menant vers la suivante selon son issue (comme un livre
+dont vous êtes le héros).
 
 Les fonctions "pures" (apply_rest, apply_narrative_outcome, pick_enemy,
-resolve_transition) ne font ni print() ni input() : elles mutent l'etat et renvoient un
-resume, pour etre reutilisables aussi bien par la boucle console ci-dessous que par une
+resolve_transition) ne font ni print() ni input() : elles mutent l'état et renvoient un
+resume, pour être réutilisables aussi bien par la boucle console ci-dessous que par une
 interface web (app.py) sans dupliquer la logique de jeu.
 """
 
@@ -36,8 +36,8 @@ def new_player() -> dict:
 
 
 def add_item(player: dict, item_id: str) -> bool:
-    """Ajoute un objet a l'inventaire. Renvoie False s'il y est deja (rien n'est ajoute
-    — permet de narrer "deja fouille" plutot que de dupliquer l'objet)."""
+    """Ajoute un objet a l'inventaire. Renvoie False s'il y est déjà (rien n'est ajoute
+    — permet de narrer "déjà fouillé" plutôt que de dupliquer l'objet)."""
     if item_id in player["inventory"]:
         return False
     player["inventory"].append(item_id)
@@ -55,14 +55,14 @@ def format_inventory(player: dict) -> str:
 
 
 def pick_enemy(scene: dict) -> dict:
-    """Instancie l'ennemi d'une scene de combat : celui fixe par la scene, ou un
-    ennemi aleatoire du bestiaire si absent."""
+    """Instancie l'ennemi d'une scène de combat : celui fixe par la scène, ou un
+    ennemi aléatoire du bestiaire si absent."""
     enemy_key = scene.get("enemy_key") or random.choice(list(BESTIARY.keys()))
     return make_enemy(enemy_key)
 
 
 def apply_rest(player: dict, scene: dict) -> dict:
-    """Applique la restauration deterministe d'une scene de repos. Mute player en
+    """Applique la restauration déterministe d'une scène de repos. Mute player en
     place et renvoie les montants restaures (affichage console ou web)."""
     fraction = scene.get("restore_fraction", 0.5)
     stamina_gain = round(player["max_stamina"] * fraction)
@@ -73,7 +73,7 @@ def apply_rest(player: dict, scene: dict) -> dict:
 
 
 def apply_narrative_outcome(player: dict, scene: dict, outcome: str) -> dict:
-    """Applique reward/penalty d'une scene narrative selon l'issue (REUSSITE/PARTIEL/
+    """Applique reward/penalty d'une scène narrative selon l'issue (REUSSITE/PARTIEL/
     ECHEC). Mute player en place et renvoie un resume des montants appliques."""
     reward = scene.get("reward")
     penalty = scene.get("penalty")
@@ -102,14 +102,14 @@ def apply_narrative_outcome(player: dict, scene: dict, outcome: str) -> dict:
 
 
 def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
-    """Applique le resultat deterministe d'une tentative sur une scene enigme : verifie
-    que le declencheur matche existe, que les objets requis sont dans l'inventaire, et
-    applique l'eventuel gain d'objet. Mute player en place. Renvoie un resume :
-    - status : "success" (transition), "missing_item" ou "no_match" (on reste sur la scene)
-    - trigger : le declencheur concerne (None si no_match)
-    - item_gained : id de l'objet ajoute a l'inventaire ce tour (None sinon)
-    - already_looted : True si le declencheur donnait un objet deja possede
-    - transition_outcome : l'id du declencheur si success, None sinon"""
+    """Applique le résultat déterministe d'une tentative sur une scène énigme : vérifie
+    que le déclencheur matche existe, que les objets requis sont dans l'inventaire, et
+    applique l'éventuel gain d'objet. Mute player en place. Renvoie un resume :
+    - status : "success" (transition), "missing_item" ou "no_match" (on reste sur la scène)
+    - trigger : le déclencheur concerne (None si no_match)
+    - item_gained : id de l'objet ajoute à l'inventaire ce tour (None sinon)
+    - already_looted : True si le déclencheur donnait un objet déjà possédé
+    - transition_outcome : l'id du déclencheur si success, None sinon"""
     trigger = next((t for t in scene["triggers"] if t["id"] == matched_id), None)
     summary = {
         "status": "no_match",
@@ -138,12 +138,12 @@ def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
 
 
 def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: int) -> tuple:
-    """Resout une tentative d'enigme en tenant le compte des essais rates (champ de
-    scene "max_attempts", optionnel — sans lui, l'enigme se retente a l'infini).
+    """Résout une tentative d'énigme en tenant le compte des essais ratés (champ de
+    scène "max_attempts", optionnel — sans lui, l'énigme se retente à l'infini).
     Renvoie (summary, attempts) : le resume de resolve_puzzle enrichi pour la narration
-    (attempts_left, no_match_hint/failure_hint/riddle_master de la scene), avec
-    transition_outcome force a ENIGME_ECHEC_FINAL quand la derniere tentative est
-    epuisee."""
+    (attempts_left, no_match_hint/failure_hint/riddle_master de la scène), avec
+    transition_outcome force à ENIGME_ECHEC_FINAL quand la dernière tentative est
+    épuisée."""
     summary = resolve_puzzle(player, scene, matched_id)
     summary["attempts_left"] = None
     summary["riddle_master"] = scene.get("riddle_master")
@@ -163,8 +163,8 @@ def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: i
 
 
 def build_puzzle_turn(scene: dict, action_text: str) -> str:
-    """Message utilisateur pour l'appel de MATCHING d'enigme : situation, liste des
-    declencheurs et action du joueur. Seul cet appel voit les declencheurs — jamais
+    """Message utilisateur pour l'appel de MATCHING d'énigme : situation, liste des
+    déclencheurs et action du joueur. Seul cet appel voit les déclencheurs — jamais
     l'appel de narration, pour que la solution ne puisse pas fuir dans le texte."""
     lines = [f"[SITUATION] {scene['text']}", "[DECLENCHEURS]"]
     for trigger in scene["triggers"]:
@@ -174,76 +174,76 @@ def build_puzzle_turn(scene: dict, action_text: str) -> str:
 
 
 def build_puzzle_context(summary: dict) -> str:
-    """Bloc [RESULTAT MECANIQUE] pour l'appel de narration d'enigme, construit a partir
-    du resume de resolve_puzzle — sans jamais mentionner les autres declencheurs."""
-    lines = ["", "[RESULTAT MECANIQUE — base ta narration sur ces faits, sans les citer textuellement]"]
+    """Bloc [RÉSULTAT MÉCANIQUE] pour l'appel de narration d'énigme, construit à partir
+    du resume de resolve_puzzle — sans jamais mentionner les autres déclencheurs."""
+    lines = ["", "[RÉSULTAT MÉCANIQUE — base ta narration sur ces faits, sans les citer textuellement]"]
     if summary["status"] == "success":
-        lines.append("Issue : l'action du joueur debloque la situation — REUSSITE.")
+        lines.append("Issue : l'action du joueur débloque la situation — REUSSITE.")
         if summary["already_looted"]:
-            lines.append("Le joueur a deja recupere ce qu'il y avait a prendre ici : decris qu'il ne trouve rien de nouveau.")
+            lines.append("Le joueur a déjà récupéré ce qu'il y avait à prendre ici : décris qu'il ne trouve rien de nouveau.")
         else:
             hint = summary["trigger"].get("outcome_hint")
             if hint:
                 lines.append(f"Ce qui se passe : {hint}")
             if summary["item_gained"]:
-                lines.append(f"Objet obtenu : {ITEMS[summary['item_gained']]} — mentionne clairement sa decouverte.")
+                lines.append(f"Objet obtenu : {ITEMS[summary['item_gained']]} — mentionne clairement sa découverte.")
         if summary.get("riddle_master"):
-            lines.append(f"Personnage qui a pose l'epreuve : {summary['riddle_master']}")
+            lines.append(f"Personnage qui a posé l'épreuve : {summary['riddle_master']}")
             lines.append(
-                "Fais-le reagir dans sa voix a la formulation precise du joueur (ce "
-                "qu'elle montre de lui, comment elle resonne avec l'epreuve) avant de "
-                "decrire la suite."
+                "Fais-le réagir dans sa voix à la formulation précise du joueur (ce "
+                "qu'elle montre de lui, comment elle résonne avec l'épreuve) avant de "
+                "décrire la suite."
             )
     elif summary["status"] == "missing_item":
         lines.append(
-            "Issue : l'approche du joueur est la bonne, mais il ne possede pas ce qu'il "
-            "faut pour la mener a bien — ECHEC."
+            "Issue : l'approche du joueur est la bonne, mais il ne possède pas ce qu'il "
+            "faut pour la mener à bien — ECHEC."
         )
         hint = summary["trigger"].get("missing_hint")
         if hint:
             lines.append(f"Ce qui se passe : {hint}")
-        lines.append("Ne revele pas ou trouver ce qui manque.")
+        lines.append("Ne révèle pas où trouver ce qui manque.")
     else:
-        lines.append("Issue : l'action du joueur ne debloque pas la situation — ECHEC, sans consequence.")
+        lines.append("Issue : l'action du joueur ne débloque pas la situation — ECHEC, sans conséquence.")
         if summary.get("no_match_hint"):
             lines.append(f"Ce qui se passe : {summary['no_match_hint']}")
         if summary.get("riddle_master"):
-            lines.append(f"Personnage qui a pose l'epreuve : {summary['riddle_master']}")
+            lines.append(f"Personnage qui a posé l'épreuve : {summary['riddle_master']}")
             lines.append(
-                "Fais-le repondre EN PERSONNE, dans sa voix, a la tentative precise du "
-                "joueur. Si c'est une proposition de reponse a l'enigme, il dit ce "
-                "qu'elle lui evoque et en quoi elle ne satisfait pas les termes de son "
-                "enigme — il peut reprendre et confronter les mots deja enonces dans la "
+                "Fais-le répondre EN PERSONNE, dans sa voix, à la tentative précise du "
+                "joueur. Si c'est une proposition de réponse à l'énigme, il dit ce "
+                "qu'elle lui évoque et en quoi elle ne satisfait pas les termes de son "
+                "énigme — il peut reprendre et confronter les mots déjà énoncés dans la "
                 "[SITUATION], mais sans apporter AUCUN element nouveau. Si ce n'est pas "
-                "une proposition de reponse, il reagit a ce comportement selon son "
-                "caractere. Ne revele JAMAIS la solution ni aucun indice qui ne figure "
-                "pas deja dans l'enonce de l'enigme."
+                "une proposition de réponse, il réagit à ce comportement selon son "
+                "caractère. Ne révèle JAMAIS la solution ni aucun indice qui ne figure "
+                "pas déjà dans l'énoncé de l'énigme."
             )
         else:
             lines.append(
-                "Decris la tentative qui ne mene a rien. Ne revele JAMAIS ce qu'il "
-                "faudrait faire a la place, aucun indice."
+                "Décris la tentative qui ne mène à rien. Ne révèle JAMAIS ce qu'il "
+                "faudrait faire à la place, aucun indice."
             )
 
-    # Essais limites (max_attempts) : informe la narration du compte a rebours, ou de
-    # ce qui se produit une fois la derniere tentative epuisee (failure_hint).
+    # Essais limités (max_attempts) : informe la narration du compte à rebours, ou de
+    # ce qui se produit une fois la dernière tentative épuisée (failure_hint).
     attempts_left = summary.get("attempts_left")
     if attempts_left is not None:
         if attempts_left > 0:
             lines.append(
                 f"Il reste {attempts_left} tentative(s) au joueur — fais sentir que la "
-                "marge se reduit, sans reveler la solution."
+                "marge se réduit, sans révéler la solution."
             )
         else:
-            lines.append("Les essais du joueur sont epuises : c'etait la derniere tentative.")
+            lines.append("Les essais du joueur sont épuisés : c'était la dernière tentative.")
             if summary.get("failure_hint"):
                 lines.append(f"Ce qui se passe ensuite : {summary['failure_hint']}")
     return "\n".join(lines)
 
 
 def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict) -> str:
-    """Message utilisateur pour l'appel de NARRATION d'enigme : situation, action et
-    resultat mecanique calcule — sans la liste des declencheurs (anti-fuite)."""
+    """Message utilisateur pour l'appel de NARRATION d'énigme : situation, action et
+    résultat mécanique calcule — sans la liste des déclencheurs (anti-fuite)."""
     return (
         f"[SITUATION] {scene['text']}\n"
         f"[ACTION DU JOUEUR] {action_text}"
@@ -252,13 +252,13 @@ def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict) ->
 
 
 def resolve_transition(scene: dict, outcome: str) -> str:
-    """Resout l'id de la scene suivante (ou une fin END_*) a partir de l'issue d'une
-    scene. 'defeat' retombe sur END_DEFEAT si la scene ne le declare pas explicitement."""
+    """Résout l'id de la scène suivante (ou une fin END_*) à partir de l'issue d'une
+    scène. 'defeat' retombe sur END_DEFEAT si la scène ne le déclare pas explicitement."""
     next_id = scene["transitions"].get(outcome)
     if next_id is None and outcome == "defeat":
         next_id = END_DEFEAT
     if next_id is None:
-        raise ValueError(f"Aucune transition definie pour l'issue '{outcome}'")
+        raise ValueError(f"Aucune transition définie pour l'issue '{outcome}'")
     return next_id
 
 
@@ -282,19 +282,19 @@ def build_narrative_turn(player: dict, scene_text: str, action_text: str) -> str
 
 
 def print_combat_result(player: dict, enemy: dict, result: dict, resolution: dict) -> None:
-    print("\n--- MAITRE DU JEU ---")
+    print("\n--- MAÎTRE DU JEU ---")
     print(f"Narration  : {result['narrative']}")
     if resolution.get("finisher_hint"):
-        print("MISE A MORT ! Vous avez perce la faille de la creature.")
+        print("MISE À MORT ! Vous avez percé la faille de la créature.")
     print(
-        f"Categorie  : {result['action_category']}  "
-        f"(intensite demandee: {result['intensity']}, jouee: {resolution['effective_intensity']}, "
+        f"Catégorie  : {result['action_category']}  "
+        f"(intensité demandée: {result['intensity']}, jouée: {resolution['effective_intensity']}, "
         f"ressource: {result['resource_type']})"
     )
-    print(f"Resultat du jet : {result['roll_outcome']}")
+    print(f"Résultat du jet : {result['roll_outcome']}")
     if resolution["resource_note"]:
         print(f"Note : {resolution['resource_note']}")
-    print(f"Degats infliges: {resolution['enemy_dmg']}  |  Degats subis: {resolution['player_dmg']}")
+    print(f"Dégâts infligés: {resolution['enemy_dmg']}  |  Dégâts subis: {resolution['player_dmg']}")
     print(
         f"PV Joueur  : {player['hp']}/{player['max_hp']}  |  "
         f"Endurance: {player['stamina']}/{player['max_stamina']}  |  "
@@ -302,20 +302,20 @@ def print_combat_result(player: dict, enemy: dict, result: dict, resolution: dic
     )
     print(f"PV {enemy['name']} : {enemy['hp']}/{enemy['max_hp']}")
     if resolution["next_scene_trigger"] != "none":
-        print(f"[TRIGGER SCENE] -> {resolution['next_scene_trigger']}")
+        print(f"[TRIGGER SCÈNE] -> {resolution['next_scene_trigger']}")
     print("---------------------\n")
 
 
 def run_combat_scene(provider, player: dict, scene: dict) -> str:
-    """Boucle de combat jusqu'a victoire/defaite/fuite. Renvoie l'issue brute
+    """Boucle de combat jusqu'à victoire/défaite/fuite. Renvoie l'issue brute
     ('victory', 'defeat', 'flee' ou 'quit') — c'est le graphe de scenario (§run_scenario)
-    qui decide ce que cette issue signifie pour la suite."""
+    qui décide ce que cette issue signifie pour la suite."""
     enemy = pick_enemy(scene)
     messages = []
 
     print(scene.get("intro_override") or enemy["intro"])
     print(f"PV Joueur : {player['hp']}  |  PV {enemy['name']} : {enemy['hp']}")
-    print("Tape ton action (texte libre), ou 'quit' pour arreter.\n")
+    print("Tape ton action (texte libre), ou 'quit' pour arrêter.\n")
 
     while True:
         action_text = input("> ").strip()
@@ -359,7 +359,7 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
         print_combat_result(player, enemy, result, resolution)
 
         if resolution["next_scene_trigger"] == "defeat":
-            print("Vous etes vaincu.")
+            print("Vous êtes vaincu.")
             return "defeat"
         if resolution["next_scene_trigger"] == "victory":
             print(f"Vous avez vaincu {enemy['name']}.")
@@ -370,9 +370,9 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
 
 
 def run_narrative_scene(provider, player: dict, scene: dict) -> str:
-    """Resout une tentative unique face a une situation hors combat. Renvoie
-    'REUSSITE'/'PARTIEL'/'ECHEC' (l'issue narrative brute), 'defeat' si la penalite fait
-    tomber les PV a 0, ou 'quit'."""
+    """Résout une tentative unique face à une situation hors combat. Renvoie
+    'REUSSITE'/'PARTIEL'/'ECHEC' (l'issue narrative brute), 'defeat' si la pénalité fait
+    tomber les PV à 0, ou 'quit'."""
     print(scene["text"])
     action_text = input("> ").strip()
     if action_text.lower() in ("quit", "exit"):
@@ -387,7 +387,7 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
 
     outcome = result["roll_outcome"]
     print(f"\n{result['narrative']}")
-    print(f"Resultat : {outcome}")
+    print(f"Résultat : {outcome}")
 
     summary = apply_narrative_outcome(player, scene, outcome)
     if summary["reward_applied"]:
@@ -401,11 +401,11 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
 
 
 def run_enigme_scene(provider, player: dict, scene: dict) -> str:
-    """Enigme deterministe : boucle jusqu'a ce que l'action du joueur matche un
-    declencheur dont les conditions d'inventaire sont remplies — ou, si la scene limite
-    les essais (max_attempts), jusqu'a epuisement (issue ENIGME_ECHEC_FINAL). Le LLM ne
-    fait que le matching semantique et la narration — les solutions vivent dans
-    scenario.py. Renvoie la cle de transition (id de declencheur ou ECHEC_FINAL) ou
+    """Énigme déterministe : boucle jusqu'à ce que l'action du joueur matche un
+    déclencheur dont les conditions d'inventaire sont remplies — ou, si la scène limite
+    les essais (max_attempts), jusqu'à épuisement (issue ENIGME_ECHEC_FINAL). Le LLM ne
+    fait que le matching sémantique et la narration — les solutions vivent dans
+    scenario.py. Renvoie la clé de transition (id de déclencheur ou ECHEC_FINAL) ou
     'quit'."""
     print(scene["text"])
     print(f"[Inventaire] {format_inventory(player)}\n")
@@ -450,10 +450,10 @@ def run_enigme_scene(provider, player: dict, scene: dict) -> str:
 
 
 def run_narration_scene(scene: dict) -> str:
-    """Pur moment narratif (ouverture, transition, epilogue) : aucun appel LLM, aucune
-    jauge modifiee. Affiche le texte et attend une touche. Renvoie 'continue' ou 'quit'."""
+    """Pur moment narratif (ouverture, transition, épilogue) : aucun appel LLM, aucune
+    jauge modifiée. Affiche le texte et attend une touche. Renvoie 'continue' ou 'quit'."""
     print(scene["text"])
-    action_text = input("\n(Appuie sur Entree pour continuer, ou 'quit' pour arreter...) ").strip()
+    action_text = input("\n(Appuie sur Entrée pour continuer, ou 'quit' pour arrêter...) ").strip()
     if action_text.lower() in ("quit", "exit"):
         return "quit"
     print()
@@ -461,7 +461,7 @@ def run_narration_scene(scene: dict) -> str:
 
 
 def run_rest_scene(player: dict, scene: dict) -> str:
-    """Restauration deterministe, sans appel LLM. Renvoie toujours 'continue'."""
+    """Restauration déterministe, sans appel LLM. Renvoie toujours 'continue'."""
     print(scene["text"])
     gains = apply_rest(player, scene)
     print(f"(+{gains['stamina_gain']} endurance, +{gains['magic_gain']} magie)")
@@ -470,7 +470,7 @@ def run_rest_scene(player: dict, scene: dict) -> str:
 
 
 def run_scenario(provider, scenario_key: str) -> None:
-    """Traverse le graphe de scenes d'un scenario, de sa scene de depart jusqu'a une
+    """Traverse le graphe de scènes d'un scenario, de sa scène de départ jusqu'à une
     fin (END_VICTORY/END_DEFEAT/END_FLEE) ou un abandon ('quit')."""
     player = new_player()
     scenario = SCENARIOS[scenario_key]
@@ -482,7 +482,7 @@ def run_scenario(provider, scenario_key: str) -> None:
 
     while True:
         scene = scenes[current_id]
-        print(f"--- Scene: {current_id} ({scene['type']}) ---")
+        print(f"--- Scène: {current_id} ({scene['type']}) ---")
 
         if scene["type"] == "combat":
             outcome = run_combat_scene(provider, player, scene)
@@ -495,7 +495,7 @@ def run_scenario(provider, scenario_key: str) -> None:
         elif scene["type"] == "narration":
             outcome = run_narration_scene(scene)
         else:
-            raise ValueError(f"Type de scene inconnu: {scene['type']}")
+            raise ValueError(f"Type de scène inconnu: {scene['type']}")
 
         if outcome == "quit":
             print("Partie interrompue.")
@@ -504,13 +504,13 @@ def run_scenario(provider, scenario_key: str) -> None:
         next_id = resolve_transition(scene, outcome)
 
         if next_id == END_VICTORY:
-            print("\n=== Vous avez triomphe ! VICTOIRE FINALE. ===")
+            print("\n=== Vous avez triomphé ! VICTOIRE FINALE. ===")
             return
         if next_id == END_DEFEAT:
             print("\nGAME OVER.")
             return
         if next_id == END_FLEE:
-            print("\nVous quittez les lieux, la quete reste inachevee.")
+            print("\nVous quittez les lieux, la quête reste inachevée.")
             return
 
         current_id = next_id

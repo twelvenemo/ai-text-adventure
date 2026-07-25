@@ -18,9 +18,9 @@
 
 {% block scripts %}
 <script>
-// Le journal de partie vit COTE CLIENT : chaque reponse POST /play fournit des entrees
-// HTML a AJOUTER (jamais un remplacement d'ecran), et le journal complet est sauvegarde
-// dans sessionStorage (cle par game_id) pour survivre a un rafraichissement — le cookie
+// Le journal de partie vit CÔTÉ CLIENT : chaque réponse POST /play fournit des entrées
+// HTML à AJOUTER (jamais un remplacement d'écran), et le journal complet est sauvegardé
+// dans sessionStorage (clé par game_id) pour survivre à un rafraîchissement — le cookie
 // de session serveur est trop petit (~4 Ko) pour porter l'historique.
 const game = document.getElementById('game');
 const journal = document.getElementById('journal');
@@ -32,12 +32,12 @@ const storageKey = 'ata-journal-' + game.dataset.gameId;
 function setFormMode(mode) {
     const isAction = mode === 'action';
     input.style.display = isAction ? '' : 'none';
-    input.required = isAction;   // un champ requis mais cache bloquerait la soumission
+    input.required = isAction;   // un champ requis mais caché bloquerait la soumission
     button.textContent = isAction ? 'Valider' : 'Continuer';
 }
 
-// La narration "en cours" est la derniere entree scene/narration du journal : elle
-// seule porte la classe .current (encadre dore + fondu), le reste est estompe.
+// La narration "en cours" est la dernière entrée scène/narration du journal : elle
+// seule porte la classe .current (encadré doré + fondu), le reste est estompé.
 function markCurrent() {
     journal.querySelectorAll('.entry.current').forEach(function (e) { e.classList.remove('current'); });
     const candidates = journal.querySelectorAll('.entry-scene, .entry-narration');
@@ -54,9 +54,9 @@ function saveJournal() {
 
 async function onActionSubmit(event) {
     event.preventDefault();
-    // IMPORTANT : capturer FormData AVANT de desactiver les champs. Un champ disabled
+    // IMPORTANT : capturer FormData AVANT de désactiver les champs. Un champ disabled
     // est automatiquement exclu de FormData (comportement standard du DOM) — le
-    // construire apres desactivation envoie un formulaire vide au serveur.
+    // construire après désactivation envoie un formulaire vide au serveur.
     const formData = new FormData(form);
     const originalLabel = button.textContent;
 
@@ -70,7 +70,7 @@ async function onActionSubmit(event) {
         const data = await response.json();
 
         if (data.redirect) {
-            sessionStorage.removeItem(storageKey);   // partie terminee : journal purge
+            sessionStorage.removeItem(storageKey);   // partie terminée : journal purgé
             window.location.href = data.redirect;
             return;
         }
@@ -94,8 +94,8 @@ async function onActionSubmit(event) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    // Restaure le journal complet si le navigateur en a garde un pour cette partie —
-    // sinon on garde l'amorce rendue par le serveur (scene courante + dernier resultat).
+    // Restaure le journal complet si le navigateur en a gardé un pour cette partie —
+    // sinon on garde l'amorce rendue par le serveur (scène courante + dernier résultat).
     const saved = sessionStorage.getItem(storageKey);
     if (saved) journal.innerHTML = saved;
     setFormMode(game.dataset.formMode);
