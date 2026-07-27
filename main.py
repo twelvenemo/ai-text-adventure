@@ -511,7 +511,7 @@ def run_scenario(provider, scenario_key: str) -> None:
     scenes = scenario["scenes"]
     current_id = scenario["start"]
 
-    print(f"=== AI TEXT ADVENTURE - {scenario_key} ===")
+    print(f"=== AI TEXT ADVENTURE - {scenario.get('title') or scenario_key} ===")
     print(f"PV Joueur : {player['hp']}/{player['max_hp']}\n")
 
     while True:

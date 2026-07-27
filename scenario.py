@@ -73,6 +73,10 @@ Images (direction 2026-07-27) : la seule image du jeu est la vignette épique HD
 chaque scenario sur la page de choix (intro_image_path). Les scènes ne portent plus
 de champ "image" — en partie, tout est du texte.
 
+Chaque scenario porte un "title" : le titre d'affichage accentué (menu et fiche
+latérale) — la clé ne sert qu'au code et aux chemins (jamais dérivée en titre,
+ses accents sont perdus).
+
 Fins de scenario — valeurs spéciales de transition, jamais des ids de scène :
 - END_VICTORY : le scenario est termine avec succès.
 - END_DEFEAT  : le joueur est vaincu (PV à 0, quelle qu'en soit la cause). Une scène
@@ -116,6 +120,7 @@ def intro_image_path(scenario_key: str) -> str:
 
 SCENARIOS = {
     "les_cavernes_oubliees": {
+        "title": "Les Cavernes Oubliées",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -471,6 +476,7 @@ SCENARIOS = {
         },
     },
     "lantre_du_golem": {
+        "title": "L'Antre du Golem",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -668,6 +674,7 @@ SCENARIOS = {
         },
     },
     "lembuscade_du_pont": {
+        "title": "L'Embuscade du Pont",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -804,6 +811,7 @@ SCENARIOS = {
         # Scenario d'horreur (2026-07-16) : un village mort en une nuit, sans une
         # blessure. Énigme finale : LA PEUR — l'indice est semé dans tout le décor
         # (portes griffées de l'intérieur, journal du refuge, visages figes de la nef).
+        "title": "Les Brumes de Morteroche",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1180,6 +1188,7 @@ SCENARIOS = {
         # morts ne pourrissent pas — quelqu'un les recoud. Énigme finale : LE SANG —
         # l'indice sature le décor (terre rouge qui boit encore, ruisseau qui coule
         # rouge, sol de l'hôpital gorge et jamais sèche).
+        "title": "Le Val des Écorchés",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1553,6 +1562,7 @@ SCENARIOS = {
         # le joueur ne fait que lire des traces depuis l'intro (empreintes du
         # potager, piste forestière, aller-retour du gobelin), et l'énoncé même
         # de l'épreuve le lui rappelle (« toi-même, tu m'as suivie jusqu'ici »).
+        "title": "La Ruse du Gobelin",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1761,6 +1771,7 @@ SCENARIOS = {
         # Scénario de science-fiction (2026-07-24), construit sur le modèle du pont :
         # un vaisseau-épave à la dérive, une énigme finale sur LE VIDE — l'indice est
         # semé dans le décor (brèche qui siffle, silence total, hublot sur les étoiles).
+        "title": "Le Vaisseau Fantôme",
         "start": "intro",
         "scenes": {
             "intro": {

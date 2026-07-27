@@ -123,7 +123,7 @@ def render_entries(entries: list) -> list:
     return [render_entry(e) for e in entries]
 
 
-def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scene: dict) -> list:
+def scene_opening_entries(scene: dict) -> list:
     """Entrées de journal à l'entrée d'une scène : texte d'ouverture, suivi des gains
     de repos le cas échéant. Le séparateur entre scènes est ajoute par l'appelant."""
     entries = []
@@ -203,11 +203,11 @@ def current_form_mode(scene: dict, last_turn: dict) -> str:
 
 def render_sidebar() -> str:
     """Fragment HTML de la fiche latérale (titre, jauges, inventaire, ennemi)."""
-    scenario_key, _, _, _ = current_scenario_and_scene()
+    scenario_key, scenario, _, _ = current_scenario_and_scene()
     player = session["player"]
     return render_template(
         "_sidebar.html",
-        scenario_key=scenario_key,
+        scenario_title=(scenario or {}).get("title") or scenario_key.replace("_", " ").title(),
         player=player,
         enemy=session.get("enemy"),
         inventory_names=[ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
@@ -250,7 +250,7 @@ def menu():
         entries.append(
             {
                 "key": key,
-                "title": key.replace("_", " ").title(),
+                "title": scenario.get("title") or key.replace("_", " ").title(),
                 "text": start_scene.get("text", ""),
                 "image": menu_image_url(key),
             }
@@ -283,7 +283,7 @@ def play():
     if scenario_key is None:
         return redirect(url_for("menu"))
 
-    entries = scene_opening_entries(scenario_key, scenario, scene_id, scene)
+    entries = scene_opening_entries(scene)
     last_turn = session.get("last_turn") or {}
     if last_turn.get("kind") in ("narrative", "combat", "enigme"):
         entries += last_turn_entries(last_turn)
@@ -291,7 +291,7 @@ def play():
     player = session["player"]
     return render_template(
         "scene.html",
-        scenario_key=scenario_key,
+        scenario_title=scenario.get("title") or scenario_key.replace("_", " ").title(),
         game_id=session.get("game_id", "legacy"),
         journal_seed="".join(render_entries(entries)),
         form_mode=current_form_mode(scene, session.get("last_turn")),
@@ -332,7 +332,7 @@ def play_post():
 
         next_scene = scenario["scenes"][next_id]
         enter_scene(next_id, next_scene)
-        entries = [{"type": "divider"}] + scene_opening_entries(scenario_key, scenario, next_id, next_scene)
+        entries = [{"type": "divider"}] + scene_opening_entries(next_scene)
         return jsonify(
             entries=render_entries(entries),
             panel=render_sidebar(),
