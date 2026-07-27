@@ -59,6 +59,15 @@ Types de scène (briques réutilisables, adressées par id) :
                   évoque, en quoi elle ne satisfait pas les termes ÉNONCÉS de l'énigme
                   (jamais d'element nouveau : l'anti-fuite tient parce que l'énoncé est
                   public). Sans ce champ, narration d'échec sobre et impersonnelle.
+                - "solution_words" : garde anti-fuite déterministe (2026-07-27). Liste
+                  de mots (minuscules) qui trahiraient la solution s'ils apparaissaient
+                  dans la narration d'une tentative RATÉE — utile quand la réponse fait
+                  partie du vocabulaire naturel du décor (ex : « la trace » dans un
+                  scénario de pistage, que le narrateur peut lâcher en racontant la
+                  scène même s'il respecte la consigne). Le code relance l'appel de
+                  narration (2 fois max) tant qu'un de ces mots apparaît, puis se
+                  replie sur une narration sobre bâtie sur no_match_hint/failure_hint.
+                  Jamais appliqué aux réussites (la solution est alors publique).
 
 "image" (réserve, toujours None pour l'instant) : emplacement prévu pour une future
 reference d'illustration par scène, quand la surcouche graphique sera ajoutée — avoir
@@ -1612,26 +1621,38 @@ SCENARIOS = {
         },
     },
     "la_ruse_du_gobelin": {
+        # Refonte 2026-07-27 sur le modèle du pont : le scénario d'initiation.
+        # L'énigme finale porte sur LA TRACE — l'indice est dans tout le décor :
+        # le joueur ne fait que lire des traces depuis l'intro (empreintes du
+        # potager, piste forestière, aller-retour du gobelin), et l'énoncé même
+        # de l'épreuve le lui rappelle (« toi-même, tu m'as suivie jusqu'ici »).
         "start": "intro",
         "scenes": {
             "intro": {
                 "type": "narration",
+                # Premier indice de l'énigme de la trace : les empreintes qui
+                # « racontent toute l'histoire ».
                 "text": (
-                    "Un gobelin éclaireur a dérobé l'heirloom sacre du village pendant la "
-                    "nuit et s'est enfui vers la foret voisine. Les anciens vous chargent de "
-                    "le retrouver avant qu'il ne disparaisse pour de bon."
+                    "Au matin, le village s'éveille en deuil : la relique sacrée, "
+                    "gardée sur l'autel depuis la fondation, a disparu pendant la "
+                    "nuit. Dans la terre molle du potager, des empreintes à trois "
+                    "griffes racontent toute l'histoire — un gobelin, chargé, "
+                    "parti vers la forêt voisine. Les anciens vous confient ce que "
+                    "le village a de plus précieux : le retrouver."
                 ),
-                "image": None,
                 "transitions": {"continue": "piste_forestiere"},
             },
             "piste_forestiere": {
                 "type": "narrative",
+                # Deuxième indice : « la forêt écrit tout », encore une lecture
+                # de traces.
                 "text": (
-                    "Des traces se faufilent à travers les broussailles denses. Suivre la "
-                    "bonne piste demande de lire correctement les indices laisses au sol."
+                    "Sous les frondaisons, la piste se brouille : brindilles "
+                    "cassées, mousse retournée, empreintes qui se mêlent à celles "
+                    "du gibier. La forêt écrit tout, mais lire juste demande un "
+                    "œil exercé — la moindre erreur vous coûterait des heures."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "magic", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {
@@ -1643,32 +1664,168 @@ SCENARIOS = {
             "confrontation": {
                 "type": "combat",
                 "enemy_key": "gobelin_eclaireur",
+                # L'override porte le tell du finisher (gris-gris) — règle §1.7bis.
                 "intro_override": (
-                    "Vous rattrapez le gobelin voleur dans une clairière. Acculé, il dégaine sa "
-                    "dague, prêt a défendre son butin, ses breloques d'os cliquetant "
-                    "nerveusement à son cou."
+                    "Vous rattrapez le gobelin voleur dans un vallon de fougères. "
+                    "Acculé contre un tronc couché, il dégaine sa dague en "
+                    "sifflant, sa main libre agrippant nerveusement les gris-gris "
+                    "d'os qui pendent à son cou."
                 ),
-                "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "butin_disparu", "flee": END_FLEE},
             },
             "confrontation_surprise": {
                 "type": "combat",
                 "enemy_key": "gobelin_eclaireur",
+                # L'override porte le tell du finisher (gris-gris) — règle §1.7bis.
                 "intro_override": (
-                    "Vous perdez la piste un instant de trop : le gobelin voleur vous a "
-                    "repères le premier et bondit d'un fourre pour vous prendre de vitesse, "
-                    "son collier de gris-gris d'os claquant contre sa poitrine."
+                    "Vous perdez la piste un instant de trop : le gobelin voleur "
+                    "vous a repéré le premier et bondit d'un fourré pour vous "
+                    "prendre de vitesse, son collier de gris-gris d'os claquant "
+                    "contre sa poitrine."
                 ),
-                "image": None,
-                "transitions": {"victory": "epilogue", "flee": END_FLEE},
+                "transitions": {"victory": "butin_disparu", "flee": END_FLEE},
             },
-            "epilogue": {
+            "butin_disparu": {
+                "type": "narration",
+                # Troisième indice : les traces qui racontent l'aller-retour et
+                # la terreur du gobelin — et qui mènent à la clairière.
+                "text": (
+                    "La sacoche du gobelin gît dans les fougères — des breloques, "
+                    "trois pièces limées, un quignon rance… mais pas de relique. "
+                    "C'est alors que vous les voyez : ses empreintes font "
+                    "l'aller-retour. À l'aller, des foulées chargées, régulières, "
+                    "qui s'enfoncent profond ; au retour, une fuite éperdue — des "
+                    "bonds désordonnés, la terre griffée. Quelque part au bout de "
+                    "cette piste, quelque chose a terrifié le voleur au point de "
+                    "lui faire abandonner son butin. Les traces mènent à une "
+                    "clairière aux pierres levées."
+                ),
+                "transitions": {"continue": "epreuve_de_lancien"},
+            },
+            "epreuve_de_lancien": {
+                "type": "enigme",
+                # Dernier indice, dans l'énoncé même : « toi-même, tu m'as
+                # suivie jusqu'ici ».
+                "text": (
+                    "La clairière s'ouvre comme une salle sous le ciel : des "
+                    "pierres levées couvertes de lichen, une lumière verte et "
+                    "calme — et entre les racines d'un chêne immense, la relique "
+                    "du village, posée comme une offrande. Alors la forêt bouge : "
+                    "un cerf colossal au pelage pâle s'avance entre les pierres, "
+                    "ses bois immenses chargés de mousse, et vous comprenez ce "
+                    "qui a fait fuir le gobelin. Sa voix est lente, comme montée "
+                    "des racines mêmes : 'Le petit voleur a couru jusqu'ici, et "
+                    "il a fui devant moi sans demander son reste. Toi, tu as lu "
+                    "son chemin pas à pas jusqu'à ma clairière. Nul n'emporte "
+                    "rien d'ici sans répondre à mon épreuve. Écoute : je nais "
+                    "sous chaque pas, et nul ne me porte ; je n'ai pas de voix, "
+                    "et je raconte tous les chemins ; qui sait me lire ne se perd "
+                    "jamais — toi-même, tu m'as suivie jusqu'ici. Qui suis-je ? "
+                    "Tu as trois chances.'"
+                ),
+                "max_attempts": 3,
+                # Garde anti-fuite déterministe : « trace » fait partie du
+                # vocabulaire naturel du décor (tout le scénario piste le
+                # gobelin), le narrateur peut le lâcher en racontant la scène
+                # (~2 fuites sur 10 tirages Groq constatées sans la garde).
+                "solution_words": ["trace", "empreinte", "piste"],
+                "riddle_master": (
+                    "l'Ancien de la forêt, esprit-gardien de la clairière aux "
+                    "pierres levées, cerf colossal au pelage pâle dont les bois "
+                    "immenses portent la mousse des siècles. Voix lente et "
+                    "profonde, comme montée des racines ; digne et sans moquerie, "
+                    "il pèse chaque réponse comme la forêt pèse les saisons, et "
+                    "honore l'effort de réflexion même quand il refuse la "
+                    "réponse."
+                ),
+                "no_match_hint": (
+                    "La réponse est fausse. L'Ancien incline lentement ses bois "
+                    "immenses, et la lumière de la clairière semble baisser d'un "
+                    "ton."
+                ),
+                "failure_hint": (
+                    "C'était la dernière chance : l'Ancien gratte le sol d'un "
+                    "sabot lourd, baisse ses bois immenses vers vous, et toute la "
+                    "clairière retient son souffle."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "répondre à l'énigme : la trace, les traces, "
+                            "l'empreinte, les empreintes de pas, la piste, les "
+                            "pas laissés sur le sol — la marque qu'un passage "
+                            "laisse derrière lui"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne réponse : la trace — celle qui naît "
+                            "sous chaque pas, celle que le joueur lit depuis le "
+                            "potager du village et qui l'a mené jusqu'à cette "
+                            "clairière. L'Ancien incline ses bois immenses et "
+                            "s'écarte de la relique."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer l'Ancien, refuser son épreuve ou tenter de "
+                            "saisir la relique sans répondre"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse l'épreuve : l'Ancien baisse "
+                            "lentement ses bois, sans colère, presque avec "
+                            "regret, et la forêt entière se met en garde avec "
+                            "lui."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "ancien_combat",
+                    "ECHEC_FINAL": "ancien_combat",
+                },
+            },
+            "ancien_combat": {
+                "type": "combat",
+                "enemy_key": "ancien_de_la_foret",
+                # L'override porte le tell d'inébranlabilité du boss (aucune
+                # prise), comme le gardien du pont.
+                "intro_override": (
+                    "L'Ancien de la forêt charge entre les pierres levées, et le "
+                    "sol tremble sous ses sabots. Ni haine ni fureur dans ses "
+                    "yeux sans âge — seulement le devoir de celui qui garde la "
+                    "clairière depuis le premier arbre. Sa masse ancienne et son "
+                    "calme semblent ne laisser aucune prise."
+                ),
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
+                "type": "narration",
+                # Aucun secret de bestiaire (retour utilisateur 2026-07-15) :
+                # la récompense est le passage sans combat et la parole de sagesse.
+                "text": (
+                    "'Rares sont ceux qui savent lire ce que le monde écrit à "
+                    "leurs pieds, petit marcheur.' L'Ancien s'écarte, et vous "
+                    "ramassez la relique entre les racines — elle est tiède, "
+                    "comme veillée. 'Le voleur courait sans jamais regarder le "
+                    "sol. Toi, tu as suivi. Souviens-t'en : le monde raconte "
+                    "tout à qui prend le temps de le lire.' Au village, on vous "
+                    "accueille en héros ; mais c'est la leçon de la clairière "
+                    "que vous garderez le plus longtemps."
+                ),
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
                 "type": "narration",
                 "text": (
-                    "L'heirloom du village retrouve enfin sa place. Les anciens vous accueillent "
-                    "en héros, et le gobelin voleur ne troublera plus la région de sitôt."
+                    "Le colosse s'abat entre les pierres levées, et sa chute "
+                    "fait taire toute la forêt — plus un oiseau, plus un "
+                    "souffle. Vous ramassez la relique entre les racines du "
+                    "grand chêne, sous le regard éteint de l'Ancien. Le village "
+                    "vous accueillera en héros ; mais en repassant la lisière, "
+                    "vous ne pouvez vous défaire du sentiment que la forêt, "
+                    "désormais, se taira pour longtemps."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },

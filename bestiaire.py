@@ -509,6 +509,37 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    "ancien_de_la_foret": {
+        "name": "Ancien de la forêt",
+        "intro": (
+            "L'Ancien de la forêt s'avance entre les pierres levées : un cerf "
+            "colossal au pelage pâle comme l'aube, dont les bois immenses portent "
+            "la mousse et le lichen des siècles. La terre elle-même semble tenir "
+            "sous ses sabots."
+        ),
+        "personality": (
+            "ancien et solennel — l'esprit-gardien de la forêt, un cerf colossal "
+            "qui parle d'une voix lente et profonde, comme montée des racines "
+            "mêmes ; combat par devoir envers sa clairière, sans haine ni colère, "
+            "et salue la bravoure d'une inclinaison de ses bois ; sa masse "
+            "ancienne et son calme n'offrent aucune prise — nulle ruse, nulle "
+            "feinte, nul point faible à exploiter, seule l'usure peut en venir à "
+            "bout ; devient silencieux et implacable quand il est sérieusement "
+            "blessé, et la forêt entière retient son souffle avec lui"
+        ),
+        # Pas de "finisher" : boss du scénario d'initiation (la_ruse_du_gobelin),
+        # un dur à cuire sans faille — sa voie intelligente est l'énigme de la
+        # trace (le combat est évitable). Le boss d'entrée de gamme : calibré
+        # sous la Doyenne (180), profil physique comme le gardien (endurance
+        # haute, magie basse). Validé par simulation Monte-Carlo (voir journal
+        # REGLES_JEU.md du 2026-07-27).
+        "max_hp": 175,
+        "max_stamina": 85,
+        "max_magic": 40,
+        "attack": (20, 31),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
 }
 
 

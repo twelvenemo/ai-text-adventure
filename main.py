@@ -217,7 +217,10 @@ def build_puzzle_context(summary: dict) -> str:
                 "[SITUATION], mais sans apporter AUCUN element nouveau. Si ce n'est pas "
                 "une proposition de réponse, il réagit à ce comportement selon son "
                 "caractère. Ne révèle JAMAIS la solution ni aucun indice qui ne figure "
-                "pas déjà dans l'énoncé de l'énigme."
+                "pas déjà dans l'énoncé de l'énigme. Même si tu crois avoir deviné la "
+                "réponse, ne la nomme JAMAIS — ni pour l'opposer à la proposition du "
+                "joueur, ni en comparaison, ni en périphrase : le personnage n'explique "
+                "l'échec qu'avec les mots de son énoncé."
             )
         else:
             lines.append(
@@ -249,6 +252,40 @@ def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict) ->
         f"[ACTION DU JOUEUR] {action_text}"
         + build_puzzle_context(summary)
     )
+
+
+def build_fallback_puzzle_narrative(summary: dict) -> str:
+    """Narration sobre et déterministe d'une tentative d'énigme ratée, bâtie sur les
+    hints de la scène — repli quand la garde anti-fuite (solution_words) a épuisé ses
+    relances LLM."""
+    parts = [summary.get("no_match_hint") or "La tentative ne mène à rien."]
+    attempts_left = summary.get("attempts_left")
+    if attempts_left is not None and attempts_left == 0 and summary.get("failure_hint"):
+        parts.append(summary["failure_hint"])
+    return " ".join(parts)
+
+
+def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: dict) -> str:
+    """Appel de narration d'énigme avec garde anti-fuite déterministe (solution_words,
+    voir scenario.py) : sur une tentative RATÉE, si la narration contient un mot de la
+    solution, on relance l'appel (2 fois max) puis on se replie sur une narration sobre.
+    Les consignes anti-fuite du prompt restent la première ligne de défense — cette
+    garde couvre le cas où la réponse fait partie du vocabulaire naturel du décor et
+    échappe au narrateur malgré la consigne (constaté sur l'épreuve de l'Ancien :
+    ~2 fuites sur 10 tirages Groq avant la garde). Laisse remonter les exceptions du
+    provider (gérées par l'appelant, console comme web)."""
+    messages = [{"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}]
+    narrative = provider.get_puzzle_narrative(messages)["narrative"]
+    taboo = scene.get("solution_words") or []
+    if summary["status"] == "success" or not taboo:
+        return narrative
+    for _ in range(2):
+        if not any(word in narrative.lower() for word in taboo):
+            return narrative
+        narrative = provider.get_puzzle_narrative(messages)["narrative"]
+    if any(word in narrative.lower() for word in taboo):
+        return build_fallback_puzzle_narrative(summary)
+    return narrative
 
 
 def resolve_transition(scene: dict, outcome: str) -> str:
@@ -428,11 +465,8 @@ def run_enigme_scene(provider, player: dict, scene: dict) -> str:
 
         summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
 
-        narrative_messages = [
-            {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
-        ]
         try:
-            narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
+            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary)
         except Exception:
             narrative = "[Narration indisponible pour ce tour.]"
 

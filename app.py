@@ -38,8 +38,8 @@ from main import (
     apply_rest,
     build_combat_turn,
     build_narrative_turn,
-    build_puzzle_narrative_turn,
     build_puzzle_turn,
+    get_safe_puzzle_narrative,
     new_player,
     pick_enemy,
     resolve_transition,
@@ -388,10 +388,7 @@ def play_post():
         try:
             matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
             summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
-            narrative_messages = [
-                {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}
-            ]
-            narrative = provider.get_puzzle_narrative(narrative_messages)["narrative"]
+            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary)
         except Exception as exc:
             # apply_puzzle_attempt a pu ajouter un objet avant que la narration échoue :
             # on le retire pour que la tentative rejouée reparte d'un état propre (le

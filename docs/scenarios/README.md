@@ -15,7 +15,7 @@ transitions, objets et embranchements.
 | L'Embuscade du Pont | [lembuscade_du_pont.md](lembuscade_du_pont.md) | 7 | Gardien du pont (boss évitable) |
 | Les Brumes de Morteroche | [les_brumes_de_morteroche.md](les_brumes_de_morteroche.md) | 18 | Dame de la Veillée (boss évitable) |
 | Le Val des Écorchés | [le_val_des_ecorches.md](le_val_des_ecorches.md) | 18 | Panseuse des morts (boss évitable) |
-| La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 5 | Gobelin éclaireur |
+| La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 9 | Ancien de la forêt (boss évitable) |
 | Le Vaisseau Fantôme | [le_vaisseau_fantome.md](le_vaisseau_fantome.md) | 7 | Conscience de l'Horizon (boss évitable) |
 
 Les règles générales du jeu (types de scène, formules, contrats LLM) restent dans
