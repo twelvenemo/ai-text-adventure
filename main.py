@@ -1,12 +1,12 @@
 """
 Prototype de boucle de jeu pour l'AI Text Adventure.
-Moteur de scenario : traverse un graphe de scènes réutilisables (combat / narrative /
+Moteur de scénario : traverse un graphe de scènes réutilisables (combat / narrative /
 rest / narration), chaque scène menant vers la suivante selon son issue (comme un livre
 dont vous êtes le héros).
 
 Les fonctions "pures" (apply_rest, apply_narrative_outcome, pick_enemy,
 resolve_transition) ne font ni print() ni input() : elles mutent l'état et renvoient un
-resume, pour être réutilisables aussi bien par la boucle console ci-dessous que par une
+résumé, pour être réutilisables aussi bien par la boucle console ci-dessous que par une
 interface web (app.py) sans dupliquer la logique de jeu.
 """
 
@@ -36,7 +36,7 @@ def new_player() -> dict:
 
 
 def add_item(player: dict, item_id: str) -> bool:
-    """Ajoute un objet a l'inventaire. Renvoie False s'il y est déjà (rien n'est ajoute
+    """Ajoute un objet à l'inventaire. Renvoie False s'il y est déjà (rien n'est ajouté
     — permet de narrer "déjà fouillé" plutôt que de dupliquer l'objet)."""
     if item_id in player["inventory"]:
         return False
@@ -55,7 +55,7 @@ def format_inventory(player: dict) -> str:
 
 
 def pick_enemy(scene: dict) -> dict:
-    """Instancie l'ennemi d'une scène de combat : celui fixe par la scène, ou un
+    """Instancie l'ennemi d'une scène de combat : celui fixé par la scène, ou un
     ennemi aléatoire du bestiaire si absent."""
     enemy_key = scene.get("enemy_key") or random.choice(list(BESTIARY.keys()))
     return make_enemy(enemy_key)
@@ -63,7 +63,7 @@ def pick_enemy(scene: dict) -> dict:
 
 def apply_rest(player: dict, scene: dict) -> dict:
     """Applique la restauration déterministe d'une scène de repos. Mute player en
-    place et renvoie les montants restaures (affichage console ou web)."""
+    place et renvoie les montants restaurés (affichage console ou web)."""
     fraction = scene.get("restore_fraction", 0.5)
     stamina_gain = round(player["max_stamina"] * fraction)
     magic_gain = round(player["max_magic"] * fraction)
@@ -74,7 +74,7 @@ def apply_rest(player: dict, scene: dict) -> dict:
 
 def apply_narrative_outcome(player: dict, scene: dict, outcome: str) -> dict:
     """Applique reward/penalty d'une scène narrative selon l'issue (REUSSITE/PARTIEL/
-    ECHEC). Mute player en place et renvoie un resume des montants appliques."""
+    ECHEC). Mute player en place et renvoie un résumé des montants appliqués."""
     reward = scene.get("reward")
     penalty = scene.get("penalty")
     reward_applied = None
@@ -103,11 +103,11 @@ def apply_narrative_outcome(player: dict, scene: dict, outcome: str) -> dict:
 
 def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
     """Applique le résultat déterministe d'une tentative sur une scène énigme : vérifie
-    que le déclencheur matche existe, que les objets requis sont dans l'inventaire, et
-    applique l'éventuel gain d'objet. Mute player en place. Renvoie un resume :
+    que le déclencheur matché existe, que les objets requis sont dans l'inventaire, et
+    applique l'éventuel gain d'objet. Mute player en place. Renvoie un résumé :
     - status : "success" (transition), "missing_item" ou "no_match" (on reste sur la scène)
-    - trigger : le déclencheur concerne (None si no_match)
-    - item_gained : id de l'objet ajoute à l'inventaire ce tour (None sinon)
+    - trigger : le déclencheur concerné (None si no_match)
+    - item_gained : id de l'objet ajouté à l'inventaire ce tour (None sinon)
     - already_looted : True si le déclencheur donnait un objet déjà possédé
     - transition_outcome : l'id du déclencheur si success, None sinon"""
     trigger = next((t for t in scene["triggers"] if t["id"] == matched_id), None)
@@ -140,9 +140,9 @@ def resolve_puzzle(player: dict, scene: dict, matched_id: str) -> dict:
 def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: int) -> tuple:
     """Résout une tentative d'énigme en tenant le compte des essais ratés (champ de
     scène "max_attempts", optionnel — sans lui, l'énigme se retente à l'infini).
-    Renvoie (summary, attempts) : le resume de resolve_puzzle enrichi pour la narration
+    Renvoie (summary, attempts) : le résumé de resolve_puzzle enrichi pour la narration
     (attempts_left, no_match_hint/failure_hint/riddle_master de la scène), avec
-    transition_outcome force à ENIGME_ECHEC_FINAL quand la dernière tentative est
+    transition_outcome forcé à ENIGME_ECHEC_FINAL quand la dernière tentative est
     épuisée."""
     summary = resolve_puzzle(player, scene, matched_id)
     summary["attempts_left"] = None
@@ -175,7 +175,7 @@ def build_puzzle_turn(scene: dict, action_text: str) -> str:
 
 def build_puzzle_context(summary: dict) -> str:
     """Bloc [RÉSULTAT MÉCANIQUE] pour l'appel de narration d'énigme, construit à partir
-    du resume de resolve_puzzle — sans jamais mentionner les autres déclencheurs."""
+    du résumé de resolve_puzzle — sans jamais mentionner les autres déclencheurs."""
     lines = ["", "[RÉSULTAT MÉCANIQUE — base ta narration sur ces faits, sans les citer textuellement]"]
     if summary["status"] == "success":
         lines.append("Issue : l'action du joueur débloque la situation — REUSSITE.")
@@ -214,7 +214,7 @@ def build_puzzle_context(summary: dict) -> str:
                 "joueur. Si c'est une proposition de réponse à l'énigme, il dit ce "
                 "qu'elle lui évoque et en quoi elle ne satisfait pas les termes de son "
                 "énigme — il peut reprendre et confronter les mots déjà énoncés dans la "
-                "[SITUATION], mais sans apporter AUCUN element nouveau. Si ce n'est pas "
+                "[SITUATION], mais sans apporter AUCUN élément nouveau. Si ce n'est pas "
                 "une proposition de réponse, il réagit à ce comportement selon son "
                 "caractère. Ne révèle JAMAIS la solution ni aucun indice qui ne figure "
                 "pas déjà dans l'énoncé de l'énigme. Même si tu crois avoir deviné la "

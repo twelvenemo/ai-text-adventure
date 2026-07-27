@@ -1,13 +1,13 @@
 """
-Scenarios : chaque scenario est un graphe de scènes réutilisables, adressées par
+Scenarios : chaque scénario est un graphe de scènes réutilisables, adressées par
 identifiant — comme les paragraphes numérotés d'un "livre dont vous êtes le héros".
 Chaque scène déclare vers quelle(s) scène(s) suivante(s) elle mène SELON SON ISSUE :
-un échec ne mène pas forcement au même endroit qu'une réussite.
+un échec ne mène pas forcément au même endroit qu'une réussite.
 
-Structure d'un scenario :
+Structure d'un scénario :
 {
     "start": "<id de la scène de départ>",
-    "scènes": {
+    "scenes": {
         "<id>": { ... définition de scène ..., "transitions": {"<issue>": "<id ou fin>"} },
         ...
     },
@@ -17,14 +17,14 @@ Types de scène (briques réutilisables, adressées par id) :
 - "narration" : pur moment narratif (ouverture, transition, épilogue), sans appel LLM
                 ni jauge modifiée. Affiche "text" et attend une touche pour continuer.
                 Issue unique : continue. Sert à donner un vrai début et une vraie fin à
-                chaque scenario sans le cout (latence/tokens) d'un appel LLM là où il
+                chaque scénario sans le coût (latence/tokens) d'un appel LLM là où il
                 n'apporte rien.
 - "narrative" : moment hors combat (obstacle, énigme, dialogue), résolu par un appel
                 LLM léger. Issues : REUSSITE, PARTIEL, ECHEC (defeat est implicite si la
                 pénalité fait tomber les PV à 0). "reward"/"penalty"/"résolution" comme
                 avant (voir REGLES_JEU.md).
 - "combat"    : affrontement contre un ennemi du bestiaire ("enemy_key" optionnelle,
-                sinon ennemi tire au hasard). Issues : victory, flee (defeat est
+                sinon ennemi tiré au hasard). Issues : victory, flee (defeat est
                 implicite, voir plus bas). "intro_override" (optionnel) remplace le
                 texte d'intro par défaut de l'ennemi (utile pour rejouer le même ennemi
                 dans un contexte différent, ex: une embuscade suite à un échec ailleurs,
@@ -33,14 +33,14 @@ Types de scène (briques réutilisables, adressées par id) :
 - "énigme"    : énigme déterministe à déclencheurs (voir REGLES_JEU.md §1.13). La scène
                 liste des "triggers" : chacun décrit la solution canonique qui le
                 déclenche ("match"), d'éventuels objets requis ("requires_items",
-                vérifies par le code dans l'inventaire), un objet donne ("gives_item")
+                vérifiés par le code dans l'inventaire), un objet donné ("gives_item")
                 et des textes factuels pour la narration ("outcome_hint" en cas de
                 réussite, "missing_hint" si l'approche est bonne mais l'objet manque).
                 Le LLM ne fait que du matching sémantique (l'action du joueur
                 accomplit-elle un déclencheur ?) puis de la narration informée du
                 résultat — les solutions vivent ici, dans le code. Tant qu'aucun
                 déclencheur valide ne matche, le joueur reste sur la scène et retente
-                (rester bloque fait partie du jeu : la solution existe et se cherche).
+                (rester bloqué fait partie du jeu : la solution existe et se cherche).
                 Issues : les ids des déclencheurs (les "transitions" sont indexées par
                 ces ids).
                 Champs optionnels de scène pour une énigme à essais limités :
@@ -55,9 +55,9 @@ Types de scène (briques réutilisables, adressées par id) :
                   tentative ratée (ce qui se passe ensuite, ex : le gardien attaque).
                 - "riddle_master" : description du personnage qui pose l'épreuve (voix,
                   caractère). S'il est présent, la narration le fait répondre EN
-                  PERSONNE a la tentative précise du joueur — ce que sa proposition
+                  PERSONNE à la tentative précise du joueur — ce que sa proposition
                   évoque, en quoi elle ne satisfait pas les termes ÉNONCÉS de l'énigme
-                  (jamais d'element nouveau : l'anti-fuite tient parce que l'énoncé est
+                  (jamais d'élément nouveau : l'anti-fuite tient parce que l'énoncé est
                   public). Sans ce champ, narration d'échec sobre et impersonnelle.
                 - "solution_words" : garde anti-fuite déterministe (2026-07-27). Liste
                   de mots (minuscules) qui trahiraient la solution s'ils apparaissaient
@@ -70,26 +70,26 @@ Types de scène (briques réutilisables, adressées par id) :
                   Jamais appliqué aux réussites (la solution est alors publique).
 
 Images (direction 2026-07-27) : la seule image du jeu est la vignette épique HD de
-chaque scenario sur la page de choix (intro_image_path). Les scènes ne portent plus
+chaque scénario sur la page de choix (intro_image_path). Les scènes ne portent plus
 de champ "image" — en partie, tout est du texte.
 
-Chaque scenario porte un "title" : le titre d'affichage accentué (menu et fiche
+Chaque scénario porte un "title" : le titre d'affichage accentué (menu et fiche
 latérale) — la clé ne sert qu'au code et aux chemins (jamais dérivée en titre,
 ses accents sont perdus).
 
-Fins de scenario — valeurs spéciales de transition, jamais des ids de scène :
-- END_VICTORY : le scenario est termine avec succès.
+Fins de scénario — valeurs spéciales de transition, jamais des ids de scène :
+- END_VICTORY : le scénario est terminé avec succès.
 - END_DEFEAT  : le joueur est vaincu (PV à 0, quelle qu'en soit la cause). Une scène
                 n'a pas besoin de déclarer explicitement "defeat" dans ses transitions :
                 le moteur (main.py) applique cette fin par défaut si l'issue est
                 "defeat" et qu'aucune transition spécifique n'est définie.
 - END_FLEE    : le joueur quitte les lieux (fuite réussie en combat).
 
-Chaque scenario à un début (une scène "narration" d'ouverture qui pose le contexte),
-un déroule (obstacles et combats, avec au moins un embranchement qui divergent selon
+Chaque scénario a un début (une scène "narration" d'ouverture qui pose le contexte),
+un déroulé (obstacles et combats, avec au moins un embranchement qui diverge selon
 l'issue) et une fin (une scène "narration" d'épilogue avant la victoire finale).
 
-Ajouter un scenario ou un embranchement = ajouter/relier des entrées ici ; aucun
+Ajouter un scénario ou un embranchement = ajouter/relier des entrées ici ; aucun
 changement de code n'est nécessaire.
 """
 
@@ -112,7 +112,7 @@ ITEMS = {
 
 
 def intro_image_path(scenario_key: str) -> str:
-    """Chemin (relatif à static/images/) de la vignette épique HD d'un scenario sur
+    """Chemin (relatif à static/images/) de la vignette épique HD d'un scénario sur
     la page de choix — la seule image du jeu (direction 2026-07-27). Convention :
     "<scenario_key>/<scène de départ>.png" (intro.png pour tous à ce jour)."""
     return f"{scenario_key}/{SCENARIOS[scenario_key]['start']}.png"
@@ -127,7 +127,7 @@ SCENARIOS = {
                 "type": "narration",
                 "text": (
                     "La légende raconte qu'un trésor oublié dort au cœur des Cavernes "
-                    "Oubliées, garde par des créatures que plus personne n'a affrontées et "
+                    "Oubliées, gardé par des créatures que plus personne n'a affrontées et "
                     "survécu pour le raconter. Carte en main, vous vous tenez devant l'entrée "
                     "béante, décidé à découvrir la vérité."
                 ),
@@ -184,7 +184,7 @@ SCENARIOS = {
             "cadavre_gobelin": {
                 "type": "enigme",
                 "text": (
-                    "Le gobelin éclaireur git sur le sol de la galerie, sa dague encore "
+                    "Le gobelin éclaireur gît sur le sol de la galerie, sa dague encore "
                     "serrée dans son poing. Sa besace de cuir, à moitié ouverte, a "
                     "répandu quelques breloques sans valeur. Plus loin, le passage "
                     "s'enfonce dans la pénombre."
@@ -216,7 +216,7 @@ SCENARIOS = {
                 # Second indice de l'énigme de l'écho, glisse dans le calme du repos.
                 "text": (
                     "Une alcôve tranquille vous permet de reprendre votre souffle. Dans "
-                    "le silence, le moindre de vos murmures vous revient, double, porte "
+                    "le silence, le moindre de vos murmures vous revient, doublé, porté "
                     "par la pierre."
                 ),
                 "restore_fraction": 0.5,
@@ -233,7 +233,7 @@ SCENARIOS = {
                 "reward": {"resource": "magic", "amount": 15},
                 # Piège réellement mortel si déclenche (marcher dessus sans le contourner/sauter
                 # par-dessus) : forte perte de PV, potentiellement fatale si le joueur est déjà
-                # blesse (le combat contre le gobelin peut avoir entame ses PV avant d'arriver
+                # blessé (le combat contre le gobelin peut avoir entamé ses PV avant d'arriver
                 # ici). PARTIEL applique la moitié (voir apply_narrative_outcome).
                 "penalty": {"amount": 80},
                 "transitions": {"REUSSITE": "coffre", "PARTIEL": "coffre", "ECHEC": "coffre"},
@@ -298,7 +298,7 @@ SCENARIOS = {
                 "type": "narration",
                 "text": (
                     "Vous rebroussez chemin, enjambant avec précaution les dalles du "
-                    "corridor piège désormais repérées, jusqu'à la galerie où git le "
+                    "corridor piège désormais repérées, jusqu'à la galerie où gît le "
                     "gobelin éclaireur."
                 ),
                 "transitions": {"continue": "cadavre_gobelin_retour"},
@@ -306,7 +306,7 @@ SCENARIOS = {
             "cadavre_gobelin_retour": {
                 "type": "enigme",
                 "text": (
-                    "La dépouille du gobelin git toujours là où vous l'avez laissée, sa "
+                    "La dépouille du gobelin gît toujours là où vous l'avez laissée, sa "
                     "besace de cuir à moitié ouverte. Derrière vous, le chemin remonte "
                     "vers le coffre scellé."
                 ),
@@ -351,7 +351,7 @@ SCENARIOS = {
                 "intro_override": (
                     "La rune du coffre explose en un éclat de lumière aveuglant : le vacarme "
                     "réveille le troll des cavernes qui dormait tout près, désormais furieux "
-                    "d'avoir été tire de son sommeil. Dans la pénombre, les fines fissures "
+                    "d'avoir été tiré de son sommeil. Dans la pénombre, les fines fissures "
                     "bleues qui veinent sa carapace de pierre palpitent au rythme de sa rage."
                 ),
                 "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
@@ -360,12 +360,12 @@ SCENARIOS = {
                 "type": "narration",
                 # Dernier indice de l'écho avant l'épreuve, au moment le plus attentif.
                 "text": (
-                    "Passe le troll, la galerie descend en pente douce vers le cœur de "
+                    "Passé le troll, la galerie descend en pente douce vers le cœur de "
                     "la montagne. Elle débouche enfin sur une salle immense aux parois "
                     "constellées de champignons lumineux : au centre, sur un lit de "
                     "roche, dort le trésor des Cavernes Oubliées — monceaux d'or terni, "
-                    "coffres éventrés par les siècles, reliques d'un autre age. Chacun "
-                    "de vos pas revient vers vous, double par les profondeurs."
+                    "coffres éventrés par les siècles, reliques d'un autre âge. Chacun "
+                    "de vos pas revient vers vous, doublé par les profondeurs."
                 ),
                 "transitions": {"continue": "epreuve_de_la_doyenne"},
             },
@@ -373,12 +373,12 @@ SCENARIOS = {
                 "type": "enigme",
                 "text": (
                     "Entre vous et le trésor, une forme immense se déploie sans hâte : "
-                    "une créature ancienne à la peau pale comme la roche nue, ses yeux "
+                    "une créature ancienne à la peau pâle comme la roche nue, ses yeux "
                     "scellés depuis des siècles. Elle penche la tête vers le son de vos "
                     "pas, et sa voix douce emplit toute la caverne : 'Nul ne touche au "
                     "trésor sans répondre à mon épreuve, voyageur. Écoute : je nais de "
                     "ta voix sans avoir de corps ; je parle toutes les langues sans en "
-                    "connaitre aucune ; je réponds toujours, mais jamais la première. "
+                    "connaître aucune ; je réponds toujours, mais jamais la première. "
                     "Qui suis-je ? Tu as trois chances.'"
                 ),
                 "max_attempts": 3,
@@ -388,7 +388,7 @@ SCENARIOS = {
                     "siècles. Voix douce et lente qui emplit la caverne ; elle penche "
                     "sa tête massive pour écouter chaque réponse et la soupèse au son. "
                     "Digne et sans moquerie : elle honore ceux qui écoutent le monde, "
-                    "et répond à chaque proposition avec la gravite d'une gardienne "
+                    "et répond à chaque proposition avec la gravité d'une gardienne "
                     "qui a tout entendu."
                 ),
                 "no_match_hint": (
@@ -438,9 +438,9 @@ SCENARIOS = {
                 "enemy_key": "doyenne_des_profondeurs",
                 "intro_override": (
                     "La Doyenne des profondeurs se dresse de toute sa masse entre vous "
-                    "et le trésor. Elle ne voit pas — elle n'en à nul besoin : chacun "
+                    "et le trésor. Elle ne voit pas — elle n'en a nul besoin : chacun "
                     "de vos gestes lui parvient par le roc et par l'air, et sa peau "
-                    "pale luit doucement de la même lueur que les champignons des "
+                    "pâle luit doucement de la même lueur que les champignons des "
                     "galeries."
                 ),
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
@@ -466,7 +466,7 @@ SCENARIOS = {
                 "type": "narration",
                 "text": (
                     "La Doyenne s'affaisse sans un cri, avec la lenteur d'une montagne "
-                    "qui s'endort, et la lueur pale de sa peau s'éteint doucement. Le "
+                    "qui s'endort, et la lueur pâle de sa peau s'éteint doucement. Le "
                     "trésor des Cavernes Oubliées est entre vos mains, mais la caverne "
                     "vous semble soudain plus silencieuse que jamais — la légende "
                     "disait vrai, et vous l'aurez payée au prix fort."
@@ -493,8 +493,8 @@ SCENARIOS = {
                 # "La pierre lasse, rongée par un ennemi patient" : premier indice de
                 # l'énigme du temps (epreuve_de_larchiviste) — l'indice est dans le décor.
                 "text": (
-                    "Le couloir menant au temple s'est partiellement effondre. Il faut trouver "
-                    "un chemin à travers les gravats sans se retrouver bloque ni se blesser — "
+                    "Le couloir menant au temple s'est partiellement effondré. Il faut trouver "
+                    "un chemin à travers les gravats sans se retrouver bloqué ni se blesser — "
                     "la pierre elle-même semble lasse, rongée par un ennemi invisible et "
                     "patient."
                 ),
@@ -506,12 +506,12 @@ SCENARIOS = {
             "porte": {
                 # Énigme déterministe (était un simple jugement avant la refonte
                 # 2026-07-15) : deux voies assumées — la méthode ou la force — et le
-                # deuxième indice du temps (les symboles à demi effaces par les ages).
+                # deuxième indice du temps (les symboles à demi effacés par les âges).
                 "type": "enigme",
                 "text": (
-                    "Une porte de pierre gravée de symboles anciens, à demi effaces par les "
-                    "ages, se dresse devant vous. En son centre, un mécanisme de disques "
-                    "croutes de calcaire semble attendre une main attentive — à moins de "
+                    "Une porte de pierre gravée de symboles anciens, à demi effacés par les "
+                    "âges, se dresse devant vous. En son centre, un mécanisme de disques "
+                    "croûtés de calcaire semble attendre une main attentive — à moins de "
                     "passer en force."
                 ),
                 "triggers": [
@@ -535,7 +535,7 @@ SCENARIOS = {
                         ),
                         "outcome_hint": (
                             "La porte cède dans un fracas de pierre brisée qui roule sous "
-                            "les voutes du temple — quelque chose, dans les profondeurs, "
+                            "les voûtes du temple — quelque chose, dans les profondeurs, "
                             "l'a entendu."
                         ),
                     },
@@ -556,7 +556,7 @@ SCENARIOS = {
                 "intro_override": (
                     "En forçant la porte, vous déclenchez un mécanisme : le golem de pierre "
                     "se réveille et vous charge avant même que vous ayez repris vos esprits. "
-                    "Sur son front, une rune gravée s'embrase, battant comme un cœur affole."
+                    "Sur son front, une rune gravée s'embrase, battant comme un cœur affolé."
                 ),
                 "transitions": {"victory": "sanctuaire", "flee": END_FLEE},
             },
@@ -567,8 +567,8 @@ SCENARIOS = {
                 "text": (
                     "Le golem s'effondre dans un dernier grincement de pierre. Derrière lui, "
                     "un escalier étroit descend au cœur du temple et débouche dans une "
-                    "crypte aux murs couverts de noms graves en colonnes — des générations "
-                    "entières de l'ordre disparu. La plupart des noms sont à demi effaces, "
+                    "crypte aux murs couverts de noms gravés en colonnes — des générations "
+                    "entières de l'ordre disparu. La plupart des noms sont à demi effacés, "
                     "comme polis par une main invisible et patiente. Au centre, sur un autel "
                     "nu, repose un coffret de pierre : le secret que vous êtes venu chercher."
                 ),
@@ -579,7 +579,7 @@ SCENARIOS = {
                 "text": (
                     "Entre vous et le coffret, l'air se condense : une silhouette spectrale "
                     "se lève d'entre les stèles, drapée de robes d'érudit, deux braises "
-                    "pales en guise de regard. 'Je suis le dernier archiviste de cet ordre, "
+                    "pâles en guise de regard. 'Je suis le dernier archiviste de cet ordre, "
                     "voyageur, et mon serment m'a survécu. Nul n'emporte notre secret sans "
                     "répondre à mon épreuve. Écoute : sans dents je ronge la pierre, sans "
                     "mains j'efface les noms, sans jambes je ne m'arrête jamais ; nul ne "
@@ -595,7 +595,7 @@ SCENARIOS = {
                 ),
                 "no_match_hint": (
                     "La réponse est fausse. L'Archiviste ferme les yeux un instant, comme "
-                    "déçu, et les braises pales de son regard se font plus froides."
+                    "déçu, et les braises pâles de son regard se font plus froides."
                 ),
                 "failure_hint": (
                     "C'était la dernière chance : l'Archiviste se redresse de toute sa "
@@ -607,11 +607,11 @@ SCENARIOS = {
                         "id": "bonne_reponse",
                         "match": (
                             "répondre à l'énigme : le temps, les siècles, les années, les "
-                            "ages qui passent"
+                            "âges qui passent"
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le temps, celui-là même qui a "
-                            "effondre le couloir, ronge la pierre, efface les symboles de "
+                            "effondré le couloir, rongé la pierre, effacé les symboles de "
                             "la porte et poli les noms des stèles. L'Archiviste s'incline "
                             "et s'écarte du coffret."
                         ),
@@ -662,10 +662,10 @@ SCENARIOS = {
             "epilogue_combat": {
                 "type": "narration",
                 "text": (
-                    "La silhouette de l'Archiviste se disperse en volutes pales qui "
+                    "La silhouette de l'Archiviste se disperse en volutes pâles qui "
                     "retombent parmi les stèles comme une poussière de parchemin. Le "
                     "coffret de pierre s'ouvre sous vos doigts : le secret de l'ordre "
-                    "disparu est enfin votre — mais dans le silence de la crypte, vous ne "
+                    "disparu est enfin vôtre — mais dans le silence de la crypte, vous ne "
                     "pouvez vous défaire du sentiment d'avoir éteint la dernière mémoire "
                     "d'un monde."
                 ),
@@ -681,16 +681,16 @@ SCENARIOS = {
                 "type": "narration",
                 "text": (
                     "La route vers la capitale passe par un vieux pont suspendu au-dessus "
-                    "d'un ravin encaisse. Les voyageurs murmurent que la traversée n'est pas "
-                    "aussi tranquille qu'elle en à l'air."
+                    "d'un ravin encaissé. Les voyageurs murmurent que la traversée n'est pas "
+                    "aussi tranquille qu'elle en a l'air."
                 ),
                 "transitions": {"continue": "corde_fragile"},
             },
             "corde_fragile": {
                 "type": "narrative",
                 "text": (
-                    "Le pont de corde est use, certaines planches manquent et les cordages "
-                    "s'effilochent. Le traverser demande une technique sure, pas de la force."
+                    "Le pont de corde est usé, certaines planches manquent et les cordages "
+                    "s'effilochent. Le traverser demande une technique sûre, pas de la force."
                 ),
                 "resolution": "jugement",
                 "reward": {"resource": "stamina", "amount": 15},
@@ -707,7 +707,7 @@ SCENARIOS = {
                 "text": (
                     "Le bandit vaincu, vous atteignez enfin l'autre rive — mais une "
                     "silhouette colossale barre la sortie du pont : un ogre ancien, à la "
-                    "peau grise comme la pierre, assis la depuis des ages. Sa voix "
+                    "peau grise comme la pierre, assis là depuis des âges. Sa voix "
                     "rocailleuse couvre le grondement du ravin : 'Nul ne passe sans "
                     "répondre à mon épreuve, voyageur. Écoute bien : sans jambes, je "
                     "cours du matin au soir ; sans bouche, je murmure ; plus tu "
@@ -717,7 +717,7 @@ SCENARIOS = {
                 "max_attempts": 3,
                 "riddle_master": (
                     "le gardien du pont, un ogre ancien à la peau grise comme la "
-                    "pierre, qui pose son épreuve aux voyageurs depuis des ages. Voix "
+                    "pierre, qui pose son épreuve aux voyageurs depuis des âges. Voix "
                     "rocailleuse et lente, phrases courtes. Digne et solennel, sans "
                     "moquerie ni colère : il pèse chaque réponse comme on pèse une "
                     "pierre, et honore l'effort de réflexion même quand il refuse la "
@@ -773,7 +773,7 @@ SCENARIOS = {
                     "Le gardien du pont s'avance, et chaque pas fait trembler les "
                     "planches au-dessus du vide. L'ogre ancien ne montre ni haine ni "
                     "plaisir : seulement le devoir de celui qui garde ce passage depuis "
-                    "des ages."
+                    "des âges."
                 ),
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
@@ -781,7 +781,7 @@ SCENARIOS = {
                 "type": "narration",
                 # Récompense de la voie de la sagesse : un secret du bestiaire — le
                 # finisher du troll (bestiaire.py), utilisable dans les_cavernes_oubliees.
-                # L'intelligence dans un scenario accélère la progression dans un autre.
+                # L'intelligence dans un scénario accélère la progression dans un autre.
                 "text": (
                     "Le gardien s'incline imperceptiblement tandis que vous passez : "
                     "'Rares sont ceux qui écoutent le monde autour d'eux, voyageur.' "
@@ -791,7 +791,7 @@ SCENARIOS = {
                     "veinent sa carapace : c'est sa vie même qui luit là. Frappe au "
                     "cœur d'une fissure, et le colosse tombera d'un seul coup.' "
                     "Derrière vous, le torrent gronde toujours au fond du ravin, et la "
-                    "route de la capitale s'ouvre enfin, sans autre embuche."
+                    "route de la capitale s'ouvre enfin, sans autre embûche."
                 ),
                 "transitions": {"continue": END_VICTORY},
             },
@@ -810,7 +810,7 @@ SCENARIOS = {
     "les_brumes_de_morteroche": {
         # Scenario d'horreur (2026-07-16) : un village mort en une nuit, sans une
         # blessure. Énigme finale : LA PEUR — l'indice est semé dans tout le décor
-        # (portes griffées de l'intérieur, journal du refuge, visages figes de la nef).
+        # (portes griffées de l'intérieur, journal du refuge, visages figés de la nef).
         "title": "Les Brumes de Morteroche",
         "start": "intro",
         "scenes": {
@@ -821,7 +821,7 @@ SCENARIOS = {
                 "text": (
                     "Morteroche s'est tue il y a trois lunes : plus une lumière aux "
                     "fenêtres, plus un marchand sur la route, plus un voyageur qui en "
-                    "revienne. Les rares qui s'en sont approches parlent de portes "
+                    "revienne. Les rares qui s'en sont approchés parlent de portes "
                     "griffées de l'intérieur, et refusent d'en dire davantage, le "
                     "regard fuyant. Vous franchissez la palissade au crépuscule, dans "
                     "une brume qui étouffe jusqu'au son de vos pas, décidé à découvrir "
@@ -832,14 +832,14 @@ SCENARIOS = {
             "grand_rue": {
                 "type": "narrative",
                 # Deuxième occurrence des portes griffées de l'intérieur : ceux qui
-                # s'étaient enfermes fuyaient quelque chose qui était déjà avec eux.
+                # s'étaient enfermés fuyaient quelque chose qui était déjà avec eux.
                 "text": (
                     "La grand-rue de Morteroche s'enfonce dans la brume entre les "
                     "maisons mortes. Toutes les portes sont barricadées de l'intérieur "
                     "— et griffées de l'intérieur aussi, comme si ceux qui s'étaient "
-                    "enfermes avaient fini par vouloir fuir leur propre refuge. "
-                    "Charrettes renversées, pave effondre : il faut choisir sa route "
-                    "avec soin dans ce dédale abandonne."
+                    "enfermés avaient fini par vouloir fuir leur propre refuge. "
+                    "Charrettes renversées, pavé effondré : il faut choisir sa route "
+                    "avec soin dans ce dédale abandonné."
                 ),
                 "resolution": "jugement",
                 "reward": {"resource": "stamina", "amount": 15},
@@ -852,7 +852,7 @@ SCENARIOS = {
                     "Un effondrement barre la grand-rue : impossible de passer sans un "
                     "détour. Vous coupez par les ruelles étroites derrière les maisons, "
                     "là où la brume est si épaisse qu'on distingue à peine sa propre "
-                    "main — et où chaque drap oublie sur un fil semble suivre vos pas."
+                    "main — et où chaque drap oublié sur un fil semble suivre vos pas."
                 ),
                 "transitions": {"continue": "fossoyeur_embuscade"},
             },
@@ -861,7 +861,7 @@ SCENARIOS = {
                 "enemy_key": "fossoyeur_pendu",
                 "intro_override": (
                     "La grand-rue débouche sur le cimetière du village : des dizaines "
-                    "de tombes fraiches, creusées à la hâte, et d'autres, béantes, qui "
+                    "de tombes fraîches, creusées à la hâte, et d'autres, béantes, qui "
                     "attendent encore. Une silhouette y travaille dans la brume, pelle "
                     "en main, avec la régularité d'un métronome. Le fossoyeur pendu se "
                     "retourne vers vous sans un mot — à son cou pend toujours la corde "
@@ -875,7 +875,7 @@ SCENARIOS = {
                 "enemy_key": "fossoyeur_pendu",
                 "intro_override": (
                     "Les ruelles débouchent sur l'arrière du cimetière, au milieu des "
-                    "tombes fraiches. Vous ne voyez la pelle qu'au dernier instant : le "
+                    "tombes fraîches. Vous ne voyez la pelle qu'au dernier instant : le "
                     "fossoyeur pendu creusait là, dans la brume, et son outil s'abat "
                     "vers vous sans un mot. À chacun de ses gestes, la corde de chanvre "
                     "qui l'a étranglé claque contre sa poitrine — et sa main libre "
@@ -886,9 +886,9 @@ SCENARIOS = {
             "depouille_fossoyeur": {
                 "type": "enigme",
                 "text": (
-                    "Le fossoyeur git en travers d'une tombe à demi creusée, sa pelle "
+                    "Le fossoyeur gît en travers d'une tombe à demi creusée, sa pelle "
                     "encore serrée dans ses poings gris. Sa veste de croque-mort, "
-                    "raidie par la terre, laisse deviner un trousseau passe à sa "
+                    "raidie par la terre, laisse deviner un trousseau passé à sa "
                     "ceinture. Au-delà des tombes, la masse noire de la chapelle perce "
                     "la brume — c'est là que le village entier semblait converger."
                 ),
@@ -933,7 +933,7 @@ SCENARIOS = {
                 "type": "enigme",
                 "text": (
                     "La chapelle de Morteroche dresse sa façade noire au-dessus de la "
-                    "brume. Ses portes de chêne, bardées de fer, sont fermées a double "
+                    "brume. Ses portes de chêne, bardées de fer, sont fermées à double "
                     "tour — le village entier semble s'être réfugié ici, et personne "
                     "n'est ressorti. Le bois des battants porte lui aussi de longues "
                     "griffures, côté nef. Une serrure de fer noir attend une clé, à "
@@ -965,8 +965,8 @@ SCENARIOS = {
                             "chapelle par la force brute ou la magie"
                         ),
                         "outcome_hint": (
-                            "Les portes cèdent dans un fracas de bois brise qui roule "
-                            "longuement sous les voutes — quelque chose, dans la nef, "
+                            "Les portes cèdent dans un fracas de bois brisé qui roule "
+                            "longuement sous les voûtes — quelque chose, dans la nef, "
                             "l'a entendu."
                         ),
                     },
@@ -989,14 +989,14 @@ SCENARIOS = {
                 "type": "narration",
                 "text": (
                     "Vous redescendez vers le cimetière à travers la brume, entre les "
-                    "tombes fraiches, jusqu'à la dépouille du fossoyeur."
+                    "tombes fraîches, jusqu'à la dépouille du fossoyeur."
                 ),
                 "transitions": {"continue": "depouille_retour"},
             },
             "depouille_retour": {
                 "type": "enigme",
                 "text": (
-                    "Le fossoyeur git toujours en travers de sa tombe à demi creusée, "
+                    "Le fossoyeur gît toujours en travers de sa tombe à demi creusée, "
                     "sa veste de croque-mort raidie par la terre. Derrière vous, la "
                     "masse noire de la chapelle attend au-dessus de la brume."
                 ),
@@ -1035,7 +1035,7 @@ SCENARIOS = {
                 "enemy_key": "goule_du_charnier",
                 "intro_override": (
                     "Les portes s'ouvrent sans un bruit sur la nef silencieuse, "
-                    "éclairée par les restes d'un vitrail. Entre les bancs renverses, "
+                    "éclairée par les restes d'un vitrail. Entre les bancs renversés, "
                     "une forme décharnée relève la tête d'un corps qu'elle fouillait : "
                     "la goule du charnier se coule vers vous par-dessus les prie-Dieu, "
                     "en décrivant un large détour pour éviter le bénitier de pierre — "
@@ -1047,8 +1047,8 @@ SCENARIOS = {
                 "type": "combat",
                 "enemy_key": "goule_du_charnier",
                 "intro_override": (
-                    "Le fracas des portes résonne encore sous les voutes quand une "
-                    "forme décharnée jaillit d'entre les bancs renverses et vous "
+                    "Le fracas des portes résonne encore sous les voûtes quand une "
+                    "forme décharnée jaillit d'entre les bancs renversés et vous "
                     "percute de plein fouet. La goule du charnier vous accule contre un "
                     "pilier, griffes déjà levées — même dans sa furie, elle garde ses "
                     "distances avec le bénitier de pierre, ses naseaux fumant vers "
@@ -1059,12 +1059,12 @@ SCENARIOS = {
             "nef": {
                 "type": "narration",
                 # Dernier indice de la peur avant l'épreuve : morts sans une blessure,
-                # visages figes d'effroi — leurs cœurs ont cédé, rien ne les a touchés.
+                # visages figés d'effroi — leurs cœurs ont cédé, rien ne les a touchés.
                 "text": (
                     "La goule abattue, la nef retombe dans son silence. Les villageois "
-                    "de Morteroche sont la : serres les uns contre les autres au pied "
+                    "de Morteroche sont là : serrés les uns contre les autres au pied "
                     "de l'autel, mains jointes, sans une blessure. Leurs visages sont "
-                    "figes dans un effroi que la mort n'a pas suffi à effacer. "
+                    "figés dans un effroi que la mort n'a pas suffi à effacer. "
                     "Derrière l'autel, un escalier descend vers la crypte, d'où monte "
                     "une lueur de cierges."
                 ),
@@ -1074,7 +1074,7 @@ SCENARIOS = {
                 "type": "enigme",
                 "text": (
                     "La crypte s'ouvre au bas des marches, éclairée de cierges qui "
-                    "n'ont jamais cesse de bruler. Entre vous et la cloche des morts — "
+                    "n'ont jamais cessé de brûler. Entre vous et la cloche des morts — "
                     "un bronze noir suspendu au fond, celui qu'on sonne pour rendre "
                     "leur repos aux défunts — se tient une haute silhouette voilée de "
                     "deuil. 'Je suis la Dame de la Veillée, voyageur, et je veille ce "
@@ -1113,7 +1113,7 @@ SCENARIOS = {
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : la peur, celle-là même qui a "
-                            "griffe les portes de l'intérieur et fige les visages de "
+                            "griffé les portes de l'intérieur et figé les visages de "
                             "la nef — elle a vidé Morteroche sans porter un seul coup. "
                             "La Dame incline son voile et s'écarte lentement de la "
                             "cloche des morts."
@@ -1162,7 +1162,7 @@ SCENARIOS = {
                     "comprennent que l'obscurité ne dévore que ceux qui lui tournent "
                     "le dos.' Ensemble, vous achevez la veillée interrompue : la "
                     "cloche des morts sonne une fois, longuement, et dans la nef "
-                    "au-dessus les visages figes se détendent enfin. Quand vous "
+                    "au-dessus les visages figés se détendent enfin. Quand vous "
                     "ressortez, la brume s'est levée sur Morteroche. Le village est "
                     "mort — mais il repose."
                 ),
@@ -1174,7 +1174,7 @@ SCENARIOS = {
                     "La Dame s'affaisse sans un bruit, et son voile se pose sur les "
                     "dalles comme un oiseau abattu. Seul parmi les cierges, vous "
                     "achevez la veillée interrompue tant bien que mal : la cloche des "
-                    "morts sonne une fois, et dans la nef au-dessus les visages figes "
+                    "morts sonne une fois, et dans la nef au-dessus les visages figés "
                     "se détendent enfin. Quand vous ressortez, la brume s'est levée "
                     "sur Morteroche — les morts reposent, mais plus personne ne les "
                     "veille, et vous emportez le silence du village avec vous."
@@ -1187,7 +1187,7 @@ SCENARIOS = {
         # Scenario gore (2026-07-16) : un champ de bataille jamais enseveli, où les
         # morts ne pourrissent pas — quelqu'un les recoud. Énigme finale : LE SANG —
         # l'indice sature le décor (terre rouge qui boit encore, ruisseau qui coule
-        # rouge, sol de l'hôpital gorge et jamais sèche).
+        # rouge, sol de l'hôpital gorgé et jamais séché).
         "title": "Le Val des Écorchés",
         "start": "intro",
         "scenes": {
@@ -1202,7 +1202,7 @@ SCENARIOS = {
                     "terre y est toujours rouge, comme si elle buvait encore, et les "
                     "pillards qui s'y aventurent ne reviennent pas : on murmure que "
                     "là-bas, les morts ne se contentent pas de pourrir. Vous "
-                    "descendez dans le Val des Écorches pour comprendre ce qui "
+                    "descendez dans le Val des Écorchés pour comprendre ce qui "
                     "empêche deux armées de dormir — et y mettre fin."
                 ),
                 "transitions": {"continue": "champ_dossements"},
@@ -1211,8 +1211,8 @@ SCENARIOS = {
                 "type": "narrative",
                 "text": (
                     "Le fond du val est un champ d'ossements à perte de brume : "
-                    "caparaçons rouilles, chariots éventrés, os brisés mêlés à la "
-                    "boue. Le sol lui-même est traitre — par endroits, la terre "
+                    "caparaçons rouillés, chariots éventrés, os brisés mêlés à la "
+                    "boue. Le sol lui-même est traître — par endroits, la terre "
                     "s'ouvre sur des poches de charnier où l'on s'enfonce jusqu'à la "
                     "taille. Chaque pas se choisit, entre la rouille qui coupe et la "
                     "boue rouge qui aspire."
@@ -1237,9 +1237,9 @@ SCENARIOS = {
                 "type": "combat",
                 "enemy_key": "ecorche_errant",
                 "intro_override": (
-                    "Au milieu du champ, un tumulus de chairs se dresse lentement a "
+                    "Au milieu du champ, un tumulus de chairs se dresse lentement à "
                     "votre approche : un écorché errant, patchwork d'hommes sans peau "
-                    "ou les uniformes des deux armées sont cousus à même les muscles "
+                    "où les uniformes des deux armées sont cousus à même les muscles "
                     "par un gros fil noir. Une plainte à plusieurs voix sort de ses "
                     "bouches, et il se recroqueville d'instinct, comme pour "
                     "soustraire ses coutures à votre lame."
@@ -1261,11 +1261,11 @@ SCENARIOS = {
             "depouille_ecorche": {
                 "type": "enigme",
                 "text": (
-                    "L'écorché s'est affaisse en un fatras de chairs et d'uniformes "
-                    "mêlés. Au cœur de l'amas, un officier est reste presque entier, "
+                    "L'écorché s'est affaissé en un fatras de chairs et d'uniformes "
+                    "mêlés. Au cœur de l'amas, un officier est resté presque entier, "
                     "son uniforme à galons cousu aux chairs voisines — quelque chose "
                     "de métallique luit à son cou. Plus loin, la brume s'ouvre sur "
-                    "les ruines d'un fortin adosse à la falaise : l'ancien hôpital de "
+                    "les ruines d'un fortin adossé à la falaise : l'ancien hôpital de "
                     "campagne du val."
                 ),
                 "triggers": [
@@ -1294,11 +1294,11 @@ SCENARIOS = {
                 "type": "rest",
                 # Deuxième indice du sang : le ruisseau qui coule rouge vingt ans après.
                 "text": (
-                    "Un abri d'artillerie effondre vous offre un répit, adosse à la "
+                    "Un abri d'artillerie effondré vous offre un répit, adossé à la "
                     "falaise. En contrebas coule le ruisseau du val — vingt ans après "
                     "la bataille, son eau court toujours rouge, comme si le val "
                     "saignait encore. Vous reprenez votre souffle au bruit de cette "
-                    "eau qui n'a jamais désaoulé du fer."
+                    "eau qui n'a jamais dessoûlé du fer."
                 ),
                 "restore_fraction": 0.5,
                 "transitions": {"continue": "porte_fortin"},
@@ -1306,7 +1306,7 @@ SCENARIOS = {
             "porte_fortin": {
                 "type": "enigme",
                 "text": (
-                    "Le fortin de l'hôpital de campagne barre le fond du val, adosse "
+                    "Le fortin de l'hôpital de campagne barre le fond du val, adossé "
                     "à la falaise. Sa porte de fer, marquée du caducée des "
                     "chirurgiens, est verrouillée — de l'intérieur montent un remugle "
                     "de viande et un bruit régulier, comme une mastication. Une "
@@ -1338,7 +1338,7 @@ SCENARIOS = {
                             "par la force brute ou la magie"
                         ),
                         "outcome_hint": (
-                            "La porte de fer cède dans un fracas de gonds arraches "
+                            "La porte de fer cède dans un fracas de gonds arrachés "
                             "qui roule contre la falaise — dans la cour, la "
                             "mastication s'arrête net."
                         ),
@@ -1370,7 +1370,7 @@ SCENARIOS = {
             "depouille_retour": {
                 "type": "enigme",
                 "text": (
-                    "L'amas de chairs de l'écorché git toujours dans la boue rouge, "
+                    "L'amas de chairs de l'écorché gît toujours dans la boue rouge, "
                     "l'officier à galons presque entier en son cœur. Derrière vous, "
                     "la porte de fer du fortin attend au fond du val."
                 ),
@@ -1412,7 +1412,7 @@ SCENARIOS = {
                     "La cour du fortin est un garde-manger : des carcasses pendent à "
                     "des crocs de boucher, triées, entamées. Accroupi au centre, un "
                     "charognard des fosses lève sa gueule pleine vers vous — un "
-                    "colosse voute au cuir gris, dont la panse distendue, tendue à "
+                    "colosse voûté au cuir gris, dont la panse distendue, tendue à "
                     "craquer comme une outre trop pleine, ballotte sous lui. Il se "
                     "redresse en la tenant haute, hors d'atteinte."
                 ),
@@ -1433,17 +1433,17 @@ SCENARIOS = {
             "salle_des_blesses": {
                 "type": "narration",
                 # Dernier indice du sang avant l'épreuve : le sol gorge du sang de
-                # deux armées, jamais sèche. Le bucher du val est posé ici aussi.
+                # deux armées, jamais séché. Le bûcher du val est posé ici aussi.
                 "text": (
-                    "Passe la cour, la grande salle de l'hôpital est intacte — et "
+                    "Passé la cour, la grande salle de l'hôpital est intacte — et "
                     "pleine. Sur des rangées de lits de camp reposent les morts des "
                     "deux armées, recousus avec un soin infini : chaque plaie "
                     "refermée, chaque membre rattaché, chaque uniforme réparé. Aucun "
                     "ne pourrit. Sous vos pas, la terre battue est noire et grasse — "
-                    "gorgée du sang de deux armées, elle n'a jamais sèche. Par les "
-                    "fenêtres du fond, on aperçoit le bucher du val, dresse dans la "
-                    "cour arrière, prêt depuis vingt ans, jamais allume. Au chevet du "
-                    "dernier lit, une lampe brule encore."
+                    "gorgée du sang de deux armées, elle n'a jamais séché. Par les "
+                    "fenêtres du fond, on aperçoit le bûcher du val, dressé dans la "
+                    "cour arrière, prêt depuis vingt ans, jamais allumé. Au chevet du "
+                    "dernier lit, une lampe brûle encore."
                 ),
                 "transitions": {"continue": "epreuve_de_la_panseuse"},
             },
@@ -1451,11 +1451,11 @@ SCENARIOS = {
                 "type": "enigme",
                 "text": (
                     "Près de la lampe, une haute silhouette se lève de son ouvrage : "
-                    "une femme au tablier raidi de sang sèche, une aiguille d'os "
+                    "une femme au tablier raidi de sang séché, une aiguille d'os "
                     "entre les doigts, le regard las de qui n'a pas dormi depuis "
                     "vingt ans. 'Je suis la Panseuse des morts, voyageur. J'ai servi "
                     "les deux armées, et je sers encore ce qu'il en reste : nul ne "
-                    "touche à mes morts ni au bucher du val sans répondre à mon "
+                    "touche à mes morts ni au bûcher du val sans répondre à mon "
                     "épreuve. Écoute : je suis la monnaie dont se paient toutes les "
                     "guerres ; je cours sans jambes tant que l'homme vit, et je "
                     "m'arrête avec lui ; ce val m'a bu trois jours et trois nuits, et "
@@ -1482,14 +1482,14 @@ SCENARIOS = {
                     {
                         "id": "bonne_reponse",
                         "match": (
-                            "répondre à l'énigme : le sang, le sang verse, le sang "
+                            "répondre à l'énigme : le sang, le sang versé, le sang "
                             "des soldats ou des armées"
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le sang, celui-là même qui a "
                             "rougi la terre du val, teint son ruisseau et gorge le "
                             "sol de l'hôpital — la monnaie dont les deux armées ont "
-                            "paye leur guerre. La Panseuse pose son aiguille et "
+                            "payé leur guerre. La Panseuse pose son aiguille et "
                             "incline la tête."
                         ),
                     },
@@ -1497,7 +1497,7 @@ SCENARIOS = {
                         "id": "defier",
                         "match": (
                             "attaquer la panseuse, refuser son épreuve ou tenter "
-                            "d'atteindre les morts ou le bucher sans répondre"
+                            "d'atteindre les morts ou le bûcher sans répondre"
                         ),
                         "outcome_hint": (
                             "Le joueur refuse l'épreuve : la Panseuse pose son "
@@ -1532,9 +1532,9 @@ SCENARIOS = {
                     "mortes, comme si je pouvais le rendre. La guerre se paie en sang "
                     "— et tant qu'on l'oublie, elle se paie deux fois.' La Panseuse "
                     "pose son aiguille d'os au chevet du dernier lit et vous mène au "
-                    "bucher du val. 'Tu connais le prix : tu n'es pas venu piller. "
+                    "bûcher du val. 'Tu connais le prix : tu n'es pas venu piller. "
                     "Aide-moi à solder les comptes.' Ensemble, vous portez la flamme "
-                    "au bucher, et les morts des deux armées brulent enfin — "
+                    "au bûcher, et les morts des deux armées brûlent enfin — "
                     "recousus, entiers, en uniforme. La Panseuse monte veiller au "
                     "milieu d'eux, droite dans les flammes, et le val, pour la "
                     "première fois en vingt ans, se tait."
@@ -1546,10 +1546,10 @@ SCENARIOS = {
                 "text": (
                     "La Panseuse s'affaisse entre les lits de camp, son aiguille d'os "
                     "encore aux doigts, et son tablier raidi se fend enfin comme une "
-                    "vieille écorce. Vous portez seul la flamme au bucher du val : "
-                    "les morts des deux armées brulent, recousus et entiers, et la "
+                    "vieille écorce. Vous portez seul la flamme au bûcher du val : "
+                    "les morts des deux armées brûlent, recousus et entiers, et la "
                     "fumée couvre le vallon des jours durant. Le val se tait enfin — "
-                    "mais vous aurez brule avec eux la seule âme qui les a soignés "
+                    "mais vous aurez brûlé avec eux la seule âme qui les a soignés "
                     "jusqu'au bout."
                 ),
                 "transitions": {"continue": END_VICTORY},

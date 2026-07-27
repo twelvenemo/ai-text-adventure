@@ -40,10 +40,10 @@ CLASSIFICATION_SCHEMA = {
             "type": "string",
             "enum": ["REUSSITE", "PARTIEL", "ECHEC"],
             "description": (
-                "Résultat du jet de de virtuel. REUSSITE: succès total de l'action du "
+                "Résultat du jet de dé virtuel. REUSSITE: succès total de l'action du "
                 "joueur (l'adversaire peut néanmoins riposter, c'est le code qui tranche). "
                 "PARTIEL: succès mitige, effet réduit. ECHEC: l'action échoue, l'adversaire "
-                "prend l'initiative et le joueur ne lui inflige aucun degat."
+                "prend l'initiative et le joueur ne lui inflige aucun dégât."
             ),
         },
         "intensity": {
@@ -53,7 +53,7 @@ CLASSIFICATION_SCHEMA = {
                 "Évaluation qualitative de l'efficacité ET de l'engagement physique/magique "
                 "de l'action décrite par le joueur (arme utilisée, exploitation d'une "
                 "faiblesse, créativité, ampleur de l'effort). Sert à moduler les dégâts ET "
-                "le cout en endurance/magie calcules côté code."
+                "le coût en endurance/magie calculés côté code."
             ),
         },
         "resource_type": {
@@ -121,15 +121,15 @@ _CLASSIFICATION_RULES = """2. Classe l'action du joueur dans EXACTEMENT une des 
    l'endurance ou de la magie (jamais pour infliger des dégâts).
 
 3. N'utilise INVALID_ACTION QU'EN DERNIER RECOURS : uniquement si l'action est
-   veritablement hors-contexte, absurde ou physiquement impossible dans la scène actuelle
+   véritablement hors-contexte, absurde ou physiquement impossible dans la scène actuelle
    (par exemple "je vais acheter du jambon" pendant un combat). Dans ce cas, roll_outcome
    doit être "ECHEC".
    Toute action qui a un lien plausible avec la situation DOIT être classée dans une
    catégorie réelle, quitte à lui donner une intensité FAIBLE et/ou un roll_outcome ECHEC.
    En cas de doute entre INVALID_ACTION et une autre catégorie, choisis TOUJOURS l'autre.
 
-4. Simule un jet de de virtuel pour déterminer "roll_outcome" parmi REUSSITE, PARTIEL,
-   ECHEC. Base-toi sur la plausibilité et la difficulte de l'action, mais garde une part
+4. Simule un jet de dé virtuel pour déterminer "roll_outcome" parmi REUSSITE, PARTIEL,
+   ECHEC. Base-toi sur la plausibilité et la difficulté de l'action, mais garde une part
    d'aléa, comme un vrai Maître du Jeu de jeu de rôle sur table.
 
 5. Évalue "intensity" (FAIBLE, MOYEN, FORT) selon l'efficacité ET l'ampleur de l'effort :
@@ -230,7 +230,7 @@ RÈGLES STRICTES (à respecter sans exception) :
 1. Tu dois TOUJOURS répondre en appelant l'outil "generate_combat_narrative".
 
 2. Le message utilisateur contient un bloc [RÉSULTAT MÉCANIQUE] décrivant ce qui s'est
-   passe mecaniquement. Ta narration DOIT être strictement cohérente avec ces faits :
+   passe mécaniquement. Ta narration DOIT être strictement cohérente avec ces faits :
    - Issue VICTOIRE : décris clairement la mort/chute de l'ennemi.
    - Issue DÉFAITE : décris clairement la chute/défaite du joueur.
    - Issue FUITE : décris le joueur qui prend la fuite avec succès.
@@ -255,7 +255,7 @@ RÈGLES STRICTES (à respecter sans exception) :
 5. La personnalité de l'ennemi (indiquée dans le bloc [RÉSULTAT MÉCANIQUE]) doit
    transparaître dans chaque narration : ses gestes, postures, sons et paroles (ou
    absence de parole) doivent être cohérents avec ce trait de caractère, qu'il soit
-   en pleine forme, blesse ou agonisant. Ne cite jamais la description de personnalité
+   en pleine forme, blessé ou agonisant. Ne cite jamais la description de personnalité
    mot pour mot — traduis-la en comportements concrets et immersifs.
 
 6. Ne mentionne JAMAIS de chiffres précis de PV, d'endurance ou de magie.
@@ -329,7 +329,7 @@ def _enemy_hp_label(hp: int, max_hp: int, name: str) -> str:
     if pct > 0.75:
         return f"{name} est encore en pleine forme, dominant et menaçant."
     if pct > 0.40:
-        return f"{name} est clairement blesse, son assurance entamée."
+        return f"{name} est clairement blessé, son assurance entamée."
     if pct > 0.15:
         return f"{name} est sérieusement affaibli, ses mouvements moins assures."
     return f"{name} est agonisant, à bout de forces, chaque geste lui coûte."
@@ -344,7 +344,7 @@ def _player_hp_label(hp: int, max_hp: int) -> str:
     if pct > 0.75:
         return "Le joueur est en bonne forme, l'énergie encore solide."
     if pct > 0.40:
-        return "Le joueur est blesse, mais tient encore bon."
+        return "Le joueur est blessé, mais tient encore bon."
     if pct > 0.15:
         return "Le joueur est sérieusement affaibli, chaque blessure se fait sentir."
     return "Le joueur est en état critique, à la limite de l'effondrement."
@@ -428,7 +428,7 @@ NARRATIVE_SCHEMA = {
             "type": "string",
             "enum": ["REUSSITE", "PARTIEL", "ECHEC"],
             "description": (
-                "Résultat du jet de de virtuel pour cette tentative, selon la plausibilité "
+                "Résultat du jet de dé virtuel pour cette tentative, selon la plausibilité "
                 "et la pertinence de l'action du joueur face à la situation."
             ),
         },
@@ -439,15 +439,15 @@ NARRATIVE_SCHEMA = {
 NARRATIVE_TOOL_NAME = "resolve_narrative_action"
 NARRATIVE_TOOL_DESCRIPTION = "Retourne le résultat narratif d'une tentative du joueur hors combat."
 
-_NARRATIVE_RULE2_CHANCE = """2. Simule un jet de de virtuel pour déterminer "roll_outcome" (REUSSITE, PARTIEL, ECHEC)
+_NARRATIVE_RULE2_CHANCE = """2. Simule un jet de dé virtuel pour déterminer "roll_outcome" (REUSSITE, PARTIEL, ECHEC)
    selon la plausibilité, la créativité et la pertinence de l'action du joueur face à la
    situation décrite dans le message utilisateur. Même une action pertinente et bien
-   exécutée peut echouer à cause du hasard (une roche qui bouge, un pied qui glisse) :
+   exécutée peut échouer à cause du hasard (une roche qui bouge, un pied qui glisse) :
    garde une vraie part d'aléa, comme un vrai Maître du Jeu de jeu de rôle sur table."""
 
-_NARRATIVE_RULE2_JUGEMENT = """2. NE SIMULE AUCUN jet de de. "roll_outcome" est un jugement déterministe : la technique
+_NARRATIVE_RULE2_JUGEMENT = """2. NE SIMULE AUCUN jet de dé. "roll_outcome" est un jugement déterministe : la technique
    décrite par le joueur est-elle valide et suffisante pour résoudre cet obstacle précis ?
-   - "REUSSITE" si la méthode proposee est correcte et suffisante, même si elle est
+   - "REUSSITE" si la méthode proposée est correcte et suffisante, même si elle est
      inattendue ou ne correspond a aucune solution "prévue a l'avance" : récompense la
      créativité pertinente.
    - "PARTIEL" si l'idée va dans la bonne direction mais reste incomplete ou mal exécutée.
@@ -477,7 +477,7 @@ FORMAT DE SORTIE ATTENDU (exactement ces clés, rien d'autre) :
 EXEMPLES (few-shot) :
 
 Action du joueur : "Je cherche un mécanisme cache près de la serrure et j'appuie dessus."
-Réponse attendue : {"narrative": "Vos doigts trouvent une fissure suspecte près de la serrure ; en appuyant dessus, un declic se fait entendre et la porte s'entrouvre.", "roll_outcome": "REUSSITE"}
+Réponse attendue : {"narrative": "Vos doigts trouvent une fissure suspecte près de la serrure ; en appuyant dessus, un déclic se fait entendre et la porte s'entrouvre.", "roll_outcome": "REUSSITE"}
 
 Action du joueur : "Je fonce dans la porte de toutes mes forces."
 Réponse attendue : {"narrative": "La porte encaisse le choc sans céder, mais vous sentez qu'elle a légèrement bougé.", "roll_outcome": "PARTIEL"}
@@ -663,13 +663,13 @@ PUZZLE_NARRATIVE_TOOL_DESCRIPTION = (
 
 # Règles de narration d'énigme partagées entre tool-calling et JSON brut (Ollama).
 _PUZZLE_NARRATIVE_RULES = """2. Le message utilisateur contient [SITUATION], [ACTION DU JOUEUR] et un bloc
-   [RÉSULTAT MÉCANIQUE] décrivant ce qui s'est réellement passe. Ta narration DOIT être
+   [RÉSULTAT MÉCANIQUE] décrivant ce qui s'est réellement passé. Ta narration DOIT être
    strictement cohérente avec ces faits : une tentative qui échoue échoue, une tentative
    qui réussit réussit, rien d'autre.
 
 3. En cas d'ECHEC, ne révèle JAMAIS la solution de l'énigme, ni aucun indice sur ce
    qu'il faudrait faire, posséder ou chercher (sauf si le [RÉSULTAT MÉCANIQUE] te donne
-   explicitement un element à décrire). Sans autre consigne, décris seulement la
+   explicitement un élément à décrire). Sans autre consigne, décris seulement la
    tentative qui ne mène à rien, sans commentaire moqueur ni encouragement appuyé.
    Si le [RÉSULTAT MÉCANIQUE] décrit le personnage qui a posé l'épreuve, incarne-le :
    il répond à la tentative PRÉCISE du joueur, dans sa voix et son caractère — jamais
@@ -1093,7 +1093,7 @@ def is_quota_error(exc: Exception) -> bool:
     fournisseur — chacun a son propre format d'erreur (Anthropic, OpenAI, Gemini),
     mais tous mentionnent ces mots-clés dans le message ou le code de statut. Les
     crédits épuisés (et pas seulement les limites de débit) sont couverts :
-    "insufficient_quota" (OpenAI), "crédit balance is too low" (Anthropic)."""
+    "insufficient_quota" (OpenAI), "credit balance is too low" (Anthropic)."""
     text = str(exc)
     lowered = text.lower()
     return (
@@ -1139,7 +1139,7 @@ class AllProvidersExhaustedError(RuntimeError):
         details = " ; ".join(f"{s['provider']} : {s['detail']}" for s in statuses)
         super().__init__(
             f"Aucun fournisseur LLM n'a de crédit restant — {details}. Attends le "
-            "délai indique, ou ajoute un fournisseur dans LLM_FALLBACK_PROVIDERS (.env)."
+            "délai indiqué, ou ajoute un fournisseur dans LLM_FALLBACK_PROVIDERS (.env)."
         )
 
 

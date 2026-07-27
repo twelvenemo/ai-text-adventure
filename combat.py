@@ -24,7 +24,7 @@ ROLL_MULTIPLIER = {"REUSSITE": 1.0, "PARTIEL": 0.6, "ECHEC": 0.0}
 WEAKNESS_MULTIPLIER = 1.5
 STRENGTH_MULTIPLIER = 0.65
 
-# Cout en endurance/magie d'une action, croissant avec l'intensité : plus une action
+# Coût en endurance/magie d'une action, croissant avec l'intensité : plus une action
 # frappe fort, plus elle coûte cher (règle de conception explicite du projet).
 RESOURCE_COST = {"FAIBLE": 8, "MOYEN": 18, "FORT": 35}
 INTENSITY_ORDER = ["FORT", "MOYEN", "FAIBLE"]
@@ -52,9 +52,9 @@ def _pool_key(resource_type: str) -> str:
 
 
 def _spend_resource(player: dict, resource_type: str, intensity: str):
-    """Déduit le cout de l'intensité demandée, en la dégradant si la jauge est trop
+    """Déduit le coût de l'intensité demandée, en la dégradant si la jauge est trop
     basse. Renvoie l'intensité effectivement jouée, ou None si épuisement total
-    (même le cout FAIBLE est hors de portée)."""
+    (même le coût FAIBLE est hors de portée)."""
     pool_key = _pool_key(resource_type)
     start = INTENSITY_ORDER.index(intensity)
     for candidate in INTENSITY_ORDER[start:]:
@@ -92,10 +92,10 @@ def _enemy_counter_attack(enemy: dict) -> int:
 
 def resolve_finisher(player: dict, enemy: dict) -> dict:
     """Mise à mort du bestiaire matchée (voir bestiaire.py) : victoire immédiate et
-    DÉTERMINISTE — aucun jet, aucun cout de ressource, aucune riposte (l'ennemi tombe
+    DÉTERMINISTE — aucun jet, aucun coût de ressource, aucune riposte (l'ennemi tombe
     avant de pouvoir frapper). La connaissance de la faille EST la récompense, comme
-    une bonne réponse d'énigme : un de qui pourrait la rater saboterait la progression
-    par la connaissance. Renvoie le même resume de tour que resolve_action, enrichi de
+    une bonne réponse d'énigme : un dé qui pourrait la rater saboterait la progression
+    par la connaissance. Renvoie le même résumé de tour que resolve_action, enrichi de
     "finisher_hint" (transmis à la narration via build_resolution_context)."""
     enemy_dmg = enemy["hp"]
     enemy["hp"] = 0
@@ -113,7 +113,7 @@ def resolve_finisher(player: dict, enemy: dict) -> dict:
 def resolve_action(
     player: dict, enemy: dict, action_category: str, intensity: str, resource_type: str, roll_outcome: str
 ) -> dict:
-    """Met à jour player/enemy en place et renvoie un resume du tour pour l'affichage."""
+    """Met à jour player/enemy en place et renvoie un résumé du tour pour l'affichage."""
     effective_intensity = intensity
     resource_note = None
     enemy_dmg = 0
@@ -130,9 +130,9 @@ def resolve_action(
         player_dmg = _enemy_counter_attack(enemy)
 
     elif action_category == "INVALID_ACTION":
-        # Un tour gaspille sur une action hors-contexte/absurde n'immobilise pas
-        # l'ennemi pour autant : il profite du tour perdu pour attaquer. Aucun cout de
-        # ressource, aucun degat inflige (le joueur n'a rien tente de valable).
+        # Un tour gaspillé sur une action hors-contexte/absurde n'immobilise pas
+        # l'ennemi pour autant : il profite du tour perdu pour attaquer. Aucun coût de
+        # ressource, aucun dégât infligé (le joueur n'a rien tenté de valable).
         player_dmg = _enemy_counter_attack(enemy)
 
     else:

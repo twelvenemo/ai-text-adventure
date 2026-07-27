@@ -7,7 +7,7 @@ inventaire, ennemi) occupe la colonne latérale.
 
 Réutilise intégralement le moteur de jeu existant (main.py / combat.py / bestiaire.py /
 scenario.py) sans dupliquer la logique de résolution. L'état de la partie en cours vit
-dans la session Flask (cookie signe) : "scenario_key", "current_scene_id", "player",
+dans la session Flask (cookie signé) : "scenario_key", "current_scene_id", "player",
 "enemy", "messages", "last_turn", "puzzle_attempts", "game_id".
 
 Le journal, lui, vit CÔTÉ CLIENT (DOM + sessionStorage, clé par game_id) : le cookie de
@@ -20,7 +20,7 @@ POST /play répond en JSON :
 - ou {"redirect": url} en fin de partie (le JS purge alors le journal sauvegardé).
 
 Direction images (2026-07-27) : la seule image du jeu est la vignette épique HD de
-chaque scenario sur la page de choix (menu). En partie, tout est du texte — plus
+chaque scénario sur la page de choix (menu). En partie, tout est du texte — plus
 d'image d'ouverture dans le journal ni d'images de fin de combat.
 """
 
@@ -89,7 +89,7 @@ def llm_notice_entries() -> list:
 
 def static_url_if_exists(rel: str):
     """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — un
-    scenario dont la vignette d'intro n'est pas encore générée s'affiche simplement
+    scénario dont la vignette d'intro n'est pas encore générée s'affiche simplement
     sans image dans le menu."""
     if not os.path.exists(os.path.join(app.static_folder, rel)):
         return None
@@ -97,7 +97,7 @@ def static_url_if_exists(rel: str):
 
 
 def menu_image_url(scenario_key: str):
-    """URL de la vignette épique HD d'un scenario pour la page de choix, ou None si
+    """URL de la vignette épique HD d'un scénario pour la page de choix, ou None si
     elle n'est pas encore générée."""
     return static_url_if_exists("images/" + intro_image_path(scenario_key))
 
@@ -125,7 +125,7 @@ def render_entries(entries: list) -> list:
 
 def scene_opening_entries(scene: dict) -> list:
     """Entrées de journal à l'entrée d'une scène : texte d'ouverture, suivi des gains
-    de repos le cas échéant. Le séparateur entre scènes est ajoute par l'appelant."""
+    de repos le cas échéant. Le séparateur entre scènes est ajouté par l'appelant."""
     entries = []
     if scene["type"] == "combat":
         enemy = session.get("enemy")
@@ -268,7 +268,7 @@ def start(scenario_key: str):
     session["scenario_key"] = scenario_key
     session["player"] = new_player()
     # Identifiant de partie : clé du journal sauvegardé côté client (sessionStorage),
-    # pour qu'une nouvelle partie ne reaffiche jamais le journal de la précédente.
+    # pour qu'une nouvelle partie ne réaffiche jamais le journal de la précédente.
     session["game_id"] = uuid.uuid4().hex[:12]
     enter_scene(start_id, scenario["scenes"][start_id])
     return redirect(url_for("play"))
@@ -278,7 +278,7 @@ def start(scenario_key: str):
 def play():
     """Rendu complet de la page — au premier chargement ou à un rafraichissement. Le
     journal est amorcé avec la scène courante (+ le dernier résultat en attente) ; si
-    le client à un journal plus complet en sessionStorage, son JS le restaure."""
+    le client a un journal plus complet en sessionStorage, son JS le restaure."""
     scenario_key, scenario, scene_id, scene = current_scenario_and_scene()
     if scenario_key is None:
         return redirect(url_for("menu"))

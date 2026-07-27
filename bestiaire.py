@@ -7,11 +7,11 @@ découvrent qu'en observant les dégâts infligés au fil des combats).
 
 "attack" : fourchette (min, max) des dégâts d'une riposte de l'ennemi, avant le facteur
 de fatigue (combat.py). C'est elle qui différencie la menace réelle des ennemis — le
-joueur à 100 PV : un gobelin l'égratigne (9-15), le gardien du pont le broie (24-36).
+joueur a 100 PV : un gobelin l'égratigne (9-15), le gardien du pont le broie (24-36).
 
 "finisher" (optionnel) : la mise à mort cachée de la créature — une faille intrinsèque
 qui, exploitée correctement, abat l'ennemi sur-le-champ, à tout moment du combat,
-SANS jet de de (la connaissance de la faille EST la récompense, comme une bonne
+SANS jet de dé (la connaissance de la faille EST la récompense, comme une bonne
 réponse d'énigme). Même logique que les énigmes : la solution vit ici dans le code,
 le LLM ne fait que le matching sémantique de l'action du joueur sur "description" ;
 seul l'appel de classification voit cette description (anti-fuite), la narration ne
@@ -19,7 +19,7 @@ reçoit que "victory_hint" une fois la mise à mort exécutée. L'indice (le "te
 dans l'intro et la personnalité de la créature — jamais de guess-the-verb aveugle.
 Un boss n'a PAS de finisher : c'est un dur à cuire (le gardien du pont), sa voie
 intelligente à lui est l'énigme. Progression par la connaissance : le joueur aguerri
-qui connait le bestiaire one-shot, le nouveau venu fait le combat complet.
+qui connaît le bestiaire one-shot, le nouveau venu fait le combat complet.
 """
 
 BESTIARY = {
@@ -33,7 +33,7 @@ BESTIARY = {
         "personality": (
             "brutal et primaire — ne parle jamais, grogne et rugit, frappe avec une force "
             "bestiale ; encaisse les premiers coups sans broncher, puis entre dans une rage "
-            "aveugle et incontrôlable quand il est sérieusement blesse ; détourne "
+            "aveugle et incontrôlable quand il est sérieusement blessé ; détourne "
             "instinctivement son flanc pour protéger les fissures bleues et luisantes de "
             "sa carapace"
         ),
@@ -59,7 +59,7 @@ BESTIARY = {
     "gobelin_eclaireur": {
         "name": "Gobelin éclaireur",
         "intro": (
-            "Un gobelin éclaireur bondit hors des fourres, dague à la main, ses "
+            "Un gobelin éclaireur bondit hors des fourrés, dague à la main, ses "
             "breloques d'os cliquetant à chacun de ses mouvements."
         ),
         "personality": (
@@ -134,7 +134,7 @@ BESTIARY = {
             "rocailleuse, et respecte les règles de son épreuve plus que tout ; ne "
             "combat ni par haine ni par faim mais par devoir, sans cruauté et sans "
             "pitié ; salue les beaux coups d'un grognement approbateur et devient "
-            "silencieux et méthodique quand il est sérieusement blesse ; une masse "
+            "silencieux et méthodique quand il est sérieusement blessé ; une masse "
             "impossible à déplacer ou à déséquilibrer — toute tentative de le faire "
             "chuter ou de le surprendre par une ruse se brise sur son calme de pierre"
         ),
@@ -151,7 +151,7 @@ BESTIARY = {
         "name": "Dernier Archiviste",
         "intro": (
             "Le Dernier Archiviste se lève d'entre les stèles, silhouette spectrale "
-            "drapée de robes d'érudit, deux braises pales en guise de regard."
+            "drapée de robes d'érudit, deux braises pâles en guise de regard."
         ),
         "personality": (
             "érudit et las — spectre digne du dernier maître d'un ordre effacé par "
@@ -160,7 +160,7 @@ BESTIARY = {
             "qui a eu des siècles pour s'exercer ; sa trame spectrale n'offre aucune "
             "prise — nul organe, nul talisman, nul point faible à exploiter, seule "
             "l'usure peut en venir à bout ; devient d'une froideur cinglante quand il "
-            "est sérieusement blesse"
+            "est sérieusement blessé"
         ),
         # Pas de "finisher" : troisième boss du jeu (lantre_du_golem), un dur à
         # cuire sans faille — sa voie intelligente est l'énigme du temps (le combat
@@ -176,7 +176,7 @@ BESTIARY = {
         "name": "Doyenne des profondeurs",
         "intro": (
             "La Doyenne des profondeurs se déploie de toute sa masse, créature "
-            "immense à la peau pale comme la roche nue, ses yeux scellés depuis des "
+            "immense à la peau pâle comme la roche nue, ses yeux scellés depuis des "
             "siècles. Elle penche la tête vers le son de vos pas."
         ),
         "personality": (
@@ -186,7 +186,7 @@ BESTIARY = {
             "sans colère ni cruauté, et honore ceux qui écoutent le monde ; devient "
             "d'une précision effrayante quand elle est sérieusement blessée — le "
             "combat se resserre autour du moindre bruit ; aucune ruse ni feinte ne "
-            "trompe son oreille, et sa masse ancienne ne cède a aucune prise"
+            "trompe son oreille, et sa masse ancienne ne cède à aucune prise"
         ),
         # Pas de "finisher" : second boss du jeu (sous le gardien du pont), une
         # dure à cuire sans faille — sa voie intelligente est l'énigme de l'écho
@@ -247,7 +247,7 @@ BESTIARY = {
         "personality": (
             "affamée et rampante — glousse et renifle, tourne autour de sa proie par "
             "crochets brusques, cherche les chairs plutôt que le combat ; s'enhardit "
-            "des que sa proie saigne ; couarde face au sacre : recule en sifflant "
+            "dès que sa proie saigne ; couarde face au sacré : recule en sifflant "
             "devant tout ce qui est sanctifié, et ses chairs fument à l'approche de "
             "l'eau bénite du bénitier, qu'elle garde toujours à bonne distance"
         ),
@@ -257,7 +257,7 @@ BESTIARY = {
         "attack": (16, 25),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
-        # Finisher environnemental de fait : la goule n'apparait que dans la nef de la
+        # Finisher environnemental de fait : la goule n'apparaît que dans la nef de la
         # chapelle de Morteroche (les_brumes_de_morteroche), où trône le bénitier — le
         # jour où elle ressurgit ailleurs, prévoir un "finisher_override" par scène
         # (même patron que "intro_override").
@@ -271,8 +271,8 @@ BESTIARY = {
             ),
             "victory_hint": (
                 "L'eau bénite mord ses chairs comme une braise : la goule s'embrase "
-                "d'une flamme pale et sans chaleur, se tord en hurlant entre les bancs "
-                "renverses et s'effondre en cendres grises."
+                "d'une flamme pâle et sans chaleur, se tord en hurlant entre les bancs "
+                "renversés et s'effondre en cendres grises."
             ),
         },
     },
@@ -308,7 +308,7 @@ BESTIARY = {
         "name": "Écorché errant",
         "intro": (
             "Un écorché errant se dresse dans la boue : un patchwork d'hommes sans "
-            "peau, ou les uniformes des deux armées sont cousus à même les muscles "
+            "peau, où les uniformes des deux armées sont cousus à même les muscles "
             "par un gros fil noir. Une plainte à plusieurs voix sort de ses bouches, "
             "et il se recroqueville d'instinct, comme pour soustraire ses coutures "
             "aux lames."
@@ -347,7 +347,7 @@ BESTIARY = {
     "charognard_des_fosses": {
         "name": "Charognard des fosses",
         "intro": (
-            "Un charognard des fosses se hisse de son trou à viande, colosse voute "
+            "Un charognard des fosses se hisse de son trou à viande, colosse voûté "
             "au cuir gris, la gueule encore pleine. Sa panse distendue, tendue à "
             "craquer comme une outre trop pleine, ballotte sous lui — il se redresse "
             "en la tenant haute, hors d'atteinte."
@@ -384,16 +384,16 @@ BESTIARY = {
         "name": "Panseuse des morts",
         "intro": (
             "La Panseuse des morts se lève de son ouvrage, haute silhouette au "
-            "tablier raidi de sang sèche, une aiguille d'os entre les doigts. Elle "
+            "tablier raidi de sang séché, une aiguille d'os entre les doigts. Elle "
             "vous regarde comme on évalue une blessure."
         ),
         "personality": (
             "lasse et digne — chirurgienne des deux armées restée au chevet du val "
             "depuis vingt ans pour recoudre et veiller ses morts ; parle d'une voix "
-            "douce et fatiguée, comme au bord d'un lit de blesse ; combat par "
+            "douce et fatiguée, comme au bord d'un lit de blessé ; combat par "
             "serment envers ses morts, sans haine, avec l'économie de gestes d'une "
-            "praticienne qui connait chaque tendon et chaque artère ; son tablier "
-            "raidi de sang sèche dévie les lames comme une cuirasse, et elle n'est "
+            "praticienne qui connaît chaque tendon et chaque artère ; son tablier "
+            "raidi de sang séché dévie les lames comme une cuirasse, et elle n'est "
             "cousue nulle part — nulle faille, nul fil à trancher sur elle, seule "
             "l'usure peut en venir à bout ; devient d'une précision chirurgicale "
             "quand elle est sérieusement blessée"
@@ -423,7 +423,7 @@ BESTIARY = {
         "attack": (13, 20),
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
-        # Finisher environnemental de fait : le bandit n'apparait que sur le pont
+        # Finisher environnemental de fait : le bandit n'apparaît que sur le pont
         # (lembuscade_du_pont) — le jour où il ressurgit ailleurs, prévoir un
         # "finisher_override" par scène (même patron que "intro_override").
         "finisher": {
@@ -436,7 +436,7 @@ BESTIARY = {
             ),
             "victory_hint": (
                 "Le bandit bascule par-dessus les cordes du pont, son cri aussitôt "
-                "avalé par le grondement du torrent, et disparait dans les brumes du "
+                "avalé par le grondement du torrent, et disparaît dans les brumes du "
                 "ravin."
             ),
         },
