@@ -7,7 +7,14 @@
 <div class="menu-list">
     {% for entry in entries %}
     <div class="panel menu-entry">
-        {% if entry.image %}<img src="{{ entry.image }}" alt="{{ entry.title }}">{% endif %}
+        {% if entry.image %}
+        <img src="{{ entry.image }}" alt="{{ entry.title }}">
+        {% else %}
+        <div class="menu-cover-placeholder" role="img" aria-label="{{ entry.title }} — illustration à venir">
+            <span class="ornament">✦</span>
+            <span class="caption">illustration à venir</span>
+        </div>
+        {% endif %}
         <h2>{{ entry.title }}</h2>
         <p class="narrative-text">{{ entry.text }}</p>
         <form class="action-form" method="post" action="{{ url_for('start', scenario_key=entry.key) }}">

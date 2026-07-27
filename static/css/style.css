@@ -465,15 +465,46 @@ button.secondary:hover:not(:disabled) {
         0 0 26px rgba(101, 78, 190, 0.18);
 }
 
-.menu-entry img {
+.menu-entry img,
+.menu-cover-placeholder {
     width: 100%;
     aspect-ratio: 16 / 9;
-    object-fit: cover;
     border: 1px solid var(--border-gold);
     outline: 1px solid rgba(212, 175, 111, 0.18);
     outline-offset: 3px;
     border-radius: 3px;
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+
+.menu-entry img {
+    object-fit: cover;
+}
+
+/* Couverture d'attente : même cadre d'or que la vignette, affichée tant que
+   static/images/<scenario>/intro.png n'existe pas — déposer le fichier suffit
+   à faire apparaître la vraie illustration (static_url_if_exists). */
+.menu-cover-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background:
+        radial-gradient(ellipse at center, rgba(101, 78, 190, 0.18), transparent 65%),
+        linear-gradient(180deg, #14121f, #0d0b16);
+}
+
+.menu-cover-placeholder .ornament {
+    font-size: 2.1em;
+    color: rgba(212, 175, 111, 0.55);
+    text-shadow: 0 0 16px rgba(101, 78, 190, 0.55);
+}
+
+.menu-cover-placeholder .caption {
+    font-variant: small-caps;
+    letter-spacing: 0.28em;
+    font-size: 0.72em;
+    color: rgba(145, 140, 171, 0.65);
 }
 
 footer {
