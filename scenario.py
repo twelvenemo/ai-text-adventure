@@ -114,8 +114,10 @@ ITEMS = {
 def intro_image_path(scenario_key: str) -> str:
     """Chemin (relatif à static/images/) de la vignette épique HD d'un scénario sur
     la page de choix — la seule image du jeu (direction 2026-07-27). Convention :
-    "<scenario_key>/<scène de départ>.png" (intro.png pour tous à ce jour)."""
-    return f"{scenario_key}/{SCENARIOS[scenario_key]['start']}.png"
+    "<scenario_key>/<scène de départ>.jpg" (intro.jpg pour tous — 1920×1080, JPEG
+    qualité 85 : le PNG photoréaliste pesait 7-9 Mo pièce, voir image_prompts.md ;
+    originaux pleine résolution dans images_sources/, hors dépôt)."""
+    return f"{scenario_key}/{SCENARIOS[scenario_key]['start']}.jpg"
 
 
 SCENARIOS = {
