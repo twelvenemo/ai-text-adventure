@@ -4,7 +4,6 @@
    - narration : narration du Maître du Jeu (candidat à la mise en valeur "current")
    - action    : action tapée par le joueur, restituée comme dans un livre-jeu
    - result    : ligne mécanique (jet, dégâts, objet, essais restants) — css: reward/penalty
-   - image     : illustration (intro épique du scénario, issue de combat)
    - divider   : séparateur entre deux scènes
    - notice    : annonce système discrète (bascule de fournisseur LLM, quota épuisé)
    - error     : erreur d'appel LLM #}
@@ -16,8 +15,6 @@
 <div class="entry entry-action"><p>&gt; {{ e.text }}</p></div>
 {% elif e.type == "result" %}
 <div class="entry entry-result {{ e.css or "" }}"><p>{{ e.text }}</p></div>
-{% elif e.type == "image" %}
-<div class="entry entry-image"><img src="{{ e.src }}" alt="{{ e.alt }}"></div>
 {% elif e.type == "divider" %}
 <div class="entry entry-divider">&#9670;</div>
 {% elif e.type == "notice" %}

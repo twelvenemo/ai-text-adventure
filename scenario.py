@@ -69,10 +69,9 @@ Types de scène (briques réutilisables, adressées par id) :
                   replie sur une narration sobre bâtie sur no_match_hint/failure_hint.
                   Jamais appliqué aux réussites (la solution est alors publique).
 
-"image" (réserve, toujours None pour l'instant) : emplacement prévu pour une future
-reference d'illustration par scène, quand la surcouche graphique sera ajoutée — avoir
-des scènes identifiées par id (plutôt que par position dans une liste) est ce qui rend
-cette extension possible sans nouvelle migration.
+Images (direction 2026-07-27) : la seule image du jeu est la vignette épique HD de
+chaque scenario sur la page de choix (intro_image_path). Les scènes ne portent plus
+de champ "image" — en partie, tout est du texte.
 
 Fins de scenario — valeurs spéciales de transition, jamais des ids de scène :
 - END_VICTORY : le scenario est termine avec succès.
@@ -108,12 +107,12 @@ ITEMS = {
 }
 
 
-def scene_image_path(scenario_key: str, scene_id: str, scene: dict) -> str:
-    """Chemin (relatif à static/images/) de l'illustration d'une scène : celui fixe
-    explicitement via le champ "image" de la scène, ou la convention par défaut
-    "<scenario_key>/<scene_id>.png" sinon. Utilise par l'interface web (app.py) et par
-    le générateur d'images de substitution (generate_placeholders.py)."""
-    return scene.get("image") or f"{scenario_key}/{scene_id}.png"
+def intro_image_path(scenario_key: str) -> str:
+    """Chemin (relatif à static/images/) de la vignette épique HD d'un scenario sur
+    la page de choix — la seule image du jeu (direction 2026-07-27). Convention :
+    "<scenario_key>/<scène de départ>.png" (intro.png pour tous à ce jour)."""
+    return f"{scenario_key}/{SCENARIOS[scenario_key]['start']}.png"
+
 
 SCENARIOS = {
     "les_cavernes_oubliees": {
@@ -127,7 +126,6 @@ SCENARIOS = {
                     "survécu pour le raconter. Carte en main, vous vous tenez devant l'entrée "
                     "béante, décidé à découvrir la vérité."
                 ),
-                "image": None,
                 "transitions": {"continue": "eboulement"},
             },
             "eboulement": {
@@ -141,7 +139,6 @@ SCENARIOS = {
                     "galeries, comme si les profondeurs répondaient."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "gobelin", "PARTIEL": "gobelin", "ECHEC": "chemin_parallele"},
@@ -155,7 +152,6 @@ SCENARIOS = {
                     "vacarme de l'éboulement. Ses breloques d'os cliquettent à chacun de ses "
                     "bonds, et il les écarte d'instinct de la flamme de votre torche."
                 ),
-                "image": None,
                 "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
             },
             "chemin_parallele": {
@@ -166,7 +162,6 @@ SCENARIOS = {
                     "naturel qui contourne l'éboulement, au prix d'une progression plus lente "
                     "et hasardeuse à travers la roche."
                 ),
-                "image": None,
                 "transitions": {"continue": "gobelin_embuscade"},
             },
             "gobelin_embuscade": {
@@ -179,7 +174,6 @@ SCENARIOS = {
                     "collier de gris-gris d'os qui pend à son cou, comme pour le protéger de "
                     "la lueur de votre torche."
                 ),
-                "image": None,
                 "transitions": {"victory": "cadavre_gobelin", "flee": END_FLEE},
             },
             "cadavre_gobelin": {
@@ -190,7 +184,6 @@ SCENARIOS = {
                     "répandu quelques breloques sans valeur. Plus loin, le passage "
                     "s'enfonce dans la pénombre."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -222,7 +215,6 @@ SCENARIOS = {
                     "par la pierre."
                 ),
                 "restore_fraction": 0.5,
-                "image": None,
                 "transitions": {"continue": "corridor_piege"},
             },
             "corridor_piege": {
@@ -233,7 +225,6 @@ SCENARIOS = {
                     "le contourner ou bondir par-dessus que de marcher droit dessus."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "magic", "amount": 15},
                 # Piège réellement mortel si déclenche (marcher dessus sans le contourner/sauter
                 # par-dessus) : forte perte de PV, potentiellement fatale si le joueur est déjà
@@ -252,7 +243,6 @@ SCENARIOS = {
                     "absorbe toute magie dirigée contre elle : la serrure semble être la seule "
                     "voie."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "ouvrir_avec_cle",
@@ -306,7 +296,6 @@ SCENARIOS = {
                     "corridor piège désormais repérées, jusqu'à la galerie où git le "
                     "gobelin éclaireur."
                 ),
-                "image": None,
                 "transitions": {"continue": "cadavre_gobelin_retour"},
             },
             "cadavre_gobelin_retour": {
@@ -316,7 +305,6 @@ SCENARIOS = {
                     "besace de cuir à moitié ouverte. Derrière vous, le chemin remonte "
                     "vers le coffre scellé."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -345,13 +333,11 @@ SCENARIOS = {
                     "Vous remontez la galerie et retraversez le corridor piège avec la "
                     "même prudence, jusqu'au coffre scellé et sa rune luisante."
                 ),
-                "image": None,
                 "transitions": {"continue": "coffre"},
             },
             "troll": {
                 "type": "combat",
                 "enemy_key": "troll_des_cavernes",
-                "image": None,
                 "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
             },
             "troll_embuscade": {
@@ -363,7 +349,6 @@ SCENARIOS = {
                     "d'avoir été tire de son sommeil. Dans la pénombre, les fines fissures "
                     "bleues qui veinent sa carapace de pierre palpitent au rythme de sa rage."
                 ),
-                "image": None,
                 "transitions": {"victory": "salle_du_tresor", "flee": END_FLEE},
             },
             "salle_du_tresor": {
@@ -377,7 +362,6 @@ SCENARIOS = {
                     "coffres éventrés par les siècles, reliques d'un autre age. Chacun "
                     "de vos pas revient vers vous, double par les profondeurs."
                 ),
-                "image": None,
                 "transitions": {"continue": "epreuve_de_la_doyenne"},
             },
             "epreuve_de_la_doyenne": {
@@ -392,7 +376,6 @@ SCENARIOS = {
                     "connaitre aucune ; je réponds toujours, mais jamais la première. "
                     "Qui suis-je ? Tu as trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "la Doyenne des profondeurs, créature immense et aveugle, ancienne "
@@ -455,7 +438,6 @@ SCENARIOS = {
                     "pale luit doucement de la même lueur que les champignons des "
                     "galeries."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -473,7 +455,6 @@ SCENARIOS = {
                     "Le trésor des Cavernes Oubliées est entre vos mains — la légende "
                     "disait vrai, et vous avez survécu pour la raconter à votre tour."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -485,7 +466,6 @@ SCENARIOS = {
                     "vous semble soudain plus silencieuse que jamais — la légende "
                     "disait vrai, et vous l'aurez payée au prix fort."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },
@@ -500,7 +480,6 @@ SCENARIOS = {
                     "gardien de pierre d'un ordre disparu depuis des siècles. Vous descendez "
                     "les marches humides qui mènent à son antre, en quête de son secret."
                 ),
-                "image": None,
                 "transitions": {"continue": "couloir_effondre"},
             },
             "couloir_effondre": {
@@ -514,7 +493,6 @@ SCENARIOS = {
                     "patient."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "porte", "PARTIEL": "porte", "ECHEC": "porte"},
@@ -530,7 +508,6 @@ SCENARIOS = {
                     "croutes de calcaire semble attendre une main attentive — à moins de "
                     "passer en force."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "actionner_mecanisme",
@@ -565,7 +542,6 @@ SCENARIOS = {
             "golem": {
                 "type": "combat",
                 "enemy_key": "golem_de_pierre",
-                "image": None,
                 "transitions": {"victory": "sanctuaire", "flee": END_FLEE},
             },
             "golem_embuscade": {
@@ -576,7 +552,6 @@ SCENARIOS = {
                     "se réveille et vous charge avant même que vous ayez repris vos esprits. "
                     "Sur son front, une rune gravée s'embrase, battant comme un cœur affole."
                 ),
-                "image": None,
                 "transitions": {"victory": "sanctuaire", "flee": END_FLEE},
             },
             "sanctuaire": {
@@ -591,7 +566,6 @@ SCENARIOS = {
                     "comme polis par une main invisible et patiente. Au centre, sur un autel "
                     "nu, repose un coffret de pierre : le secret que vous êtes venu chercher."
                 ),
-                "image": None,
                 "transitions": {"continue": "epreuve_de_larchiviste"},
             },
             "epreuve_de_larchiviste": {
@@ -606,7 +580,6 @@ SCENARIOS = {
                     "m'a jamais vu passer, et pourtant tout ce que tu vois ici est mon "
                     "œuvre. Qui suis-je ? Tu as trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "le Dernier Archiviste, spectre du dernier maître d'un ordre effacé "
@@ -665,7 +638,6 @@ SCENARIOS = {
                     "plaisir : seulement le devoir d'un serment qui a survécu à la mort "
                     "elle-même."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -679,7 +651,6 @@ SCENARIOS = {
                     "votre. Derrière vous, le spectre se dissout doucement parmi les noms "
                     "des siens, son serment enfin accompli."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -692,7 +663,6 @@ SCENARIOS = {
                     "pouvez vous défaire du sentiment d'avoir éteint la dernière mémoire "
                     "d'un monde."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },
@@ -707,7 +677,6 @@ SCENARIOS = {
                     "d'un ravin encaisse. Les voyageurs murmurent que la traversée n'est pas "
                     "aussi tranquille qu'elle en à l'air."
                 ),
-                "image": None,
                 "transitions": {"continue": "corde_fragile"},
             },
             "corde_fragile": {
@@ -717,7 +686,6 @@ SCENARIOS = {
                     "s'effilochent. Le traverser demande une technique sure, pas de la force."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "embuscade", "PARTIEL": "embuscade", "ECHEC": "embuscade"},
@@ -725,7 +693,6 @@ SCENARIOS = {
             "embuscade": {
                 "type": "combat",
                 "enemy_key": "bandit_des_trois_chemins",
-                "image": None,
                 "transitions": {"victory": "epreuve_du_gardien", "flee": END_FLEE},
             },
             "epreuve_du_gardien": {
@@ -740,7 +707,6 @@ SCENARIOS = {
                     "t'approches de moi, plus fort tu m'entends. Qui suis-je ? Tu as "
                     "trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "le gardien du pont, un ogre ancien à la peau grise comme la "
@@ -802,7 +768,6 @@ SCENARIOS = {
                     "plaisir : seulement le devoir de celui qui garde ce passage depuis "
                     "des ages."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -821,7 +786,6 @@ SCENARIOS = {
                     "Derrière vous, le torrent gronde toujours au fond du ravin, et la "
                     "route de la capitale s'ouvre enfin, sans autre embuche."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -832,7 +796,6 @@ SCENARIOS = {
                     "les jambes tremblantes : la route de la capitale est ouverte, mais "
                     "vous l'aurez payée au prix fort."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },
@@ -856,7 +819,6 @@ SCENARIOS = {
                     "une brume qui étouffe jusqu'au son de vos pas, décidé à découvrir "
                     "ce qui a tué le village — et à rendre le repos à ses morts."
                 ),
-                "image": None,
                 "transitions": {"continue": "grand_rue"},
             },
             "grand_rue": {
@@ -872,7 +834,6 @@ SCENARIOS = {
                     "avec soin dans ce dédale abandonne."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "fossoyeur", "PARTIEL": "fossoyeur", "ECHEC": "ruelles"},
@@ -885,7 +846,6 @@ SCENARIOS = {
                     "là où la brume est si épaisse qu'on distingue à peine sa propre "
                     "main — et où chaque drap oublie sur un fil semble suivre vos pas."
                 ),
-                "image": None,
                 "transitions": {"continue": "fossoyeur_embuscade"},
             },
             "fossoyeur": {
@@ -900,7 +860,6 @@ SCENARIOS = {
                     "de chanvre qui l'a étranglé, et sa main libre la ramène contre sa "
                     "poitrine, loin de vous."
                 ),
-                "image": None,
                 "transitions": {"victory": "depouille_fossoyeur", "flee": END_FLEE},
             },
             "fossoyeur_embuscade": {
@@ -914,7 +873,6 @@ SCENARIOS = {
                     "qui l'a étranglé claque contre sa poitrine — et sa main libre "
                     "l'écarte de votre portée, comme un trésor."
                 ),
-                "image": None,
                 "transitions": {"victory": "depouille_fossoyeur", "flee": END_FLEE},
             },
             "depouille_fossoyeur": {
@@ -926,7 +884,6 @@ SCENARIOS = {
                     "ceinture. Au-delà des tombes, la masse noire de la chapelle perce "
                     "la brume — c'est là que le village entier semblait converger."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -962,7 +919,6 @@ SCENARIOS = {
                     "cœurs cèdent un à un.'"
                 ),
                 "restore_fraction": 0.5,
-                "image": None,
                 "transitions": {"continue": "porte_chapelle"},
             },
             "porte_chapelle": {
@@ -975,7 +931,6 @@ SCENARIOS = {
                     "griffures, côté nef. Une serrure de fer noir attend une clé, à "
                     "moins de passer en force."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "ouvrir_avec_cle",
@@ -1028,7 +983,6 @@ SCENARIOS = {
                     "Vous redescendez vers le cimetière à travers la brume, entre les "
                     "tombes fraiches, jusqu'à la dépouille du fossoyeur."
                 ),
-                "image": None,
                 "transitions": {"continue": "depouille_retour"},
             },
             "depouille_retour": {
@@ -1038,7 +992,6 @@ SCENARIOS = {
                     "sa veste de croque-mort raidie par la terre. Derrière vous, la "
                     "masse noire de la chapelle attend au-dessus de la brume."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -1067,7 +1020,6 @@ SCENARIOS = {
                     "Vous retraversez le cimetière et remontez vers la façade noire de "
                     "la chapelle, où la serrure de fer noir attend toujours."
                 ),
-                "image": None,
                 "transitions": {"continue": "porte_chapelle"},
             },
             "goule": {
@@ -1081,7 +1033,6 @@ SCENARIOS = {
                     "en décrivant un large détour pour éviter le bénitier de pierre — "
                     "ses naseaux fument à l'approche de l'eau qui y dort encore."
                 ),
-                "image": None,
                 "transitions": {"victory": "nef", "flee": END_FLEE},
             },
             "goule_embuscade": {
@@ -1095,7 +1046,6 @@ SCENARIOS = {
                     "distances avec le bénitier de pierre, ses naseaux fumant vers "
                     "l'eau bénite qui y dort encore."
                 ),
-                "image": None,
                 "transitions": {"victory": "nef", "flee": END_FLEE},
             },
             "nef": {
@@ -1110,7 +1060,6 @@ SCENARIOS = {
                     "Derrière l'autel, un escalier descend vers la crypte, d'où monte "
                     "une lueur de cierges."
                 ),
-                "image": None,
                 "transitions": {"continue": "epreuve_de_la_veilleuse"},
             },
             "epreuve_de_la_veilleuse": {
@@ -1128,7 +1077,6 @@ SCENARIOS = {
                     "fuis, plus je grandis ; nomme-moi en face, et je ne suis plus "
                     "rien. Qui suis-je ? Tu as trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "la Dame de la Veillée, dernière âme de Morteroche, restée après "
@@ -1191,7 +1139,6 @@ SCENARIOS = {
                     "seulement le devoir de celle qui veille les morts de Morteroche — "
                     "et qui les défendra jusqu'au bout."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -1211,7 +1158,6 @@ SCENARIOS = {
                     "ressortez, la brume s'est levée sur Morteroche. Le village est "
                     "mort — mais il repose."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -1225,7 +1171,6 @@ SCENARIOS = {
                     "sur Morteroche — les morts reposent, mais plus personne ne les "
                     "veille, et vous emportez le silence du village avec vous."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },
@@ -1251,7 +1196,6 @@ SCENARIOS = {
                     "descendez dans le Val des Écorches pour comprendre ce qui "
                     "empêche deux armées de dormir — et y mettre fin."
                 ),
-                "image": None,
                 "transitions": {"continue": "champ_dossements"},
             },
             "champ_dossements": {
@@ -1265,7 +1209,6 @@ SCENARIOS = {
                     "boue rouge qui aspire."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "ecorche", "PARTIEL": "ecorche", "ECHEC": "fondriere"},
@@ -1279,7 +1222,6 @@ SCENARIOS = {
                     "rouge qui empeste le fer, quelque chose dans la brume s'est mis "
                     "en mouvement."
                 ),
-                "image": None,
                 "transitions": {"continue": "ecorche_embuscade"},
             },
             "ecorche": {
@@ -1293,7 +1235,6 @@ SCENARIOS = {
                     "bouches, et il se recroqueville d'instinct, comme pour "
                     "soustraire ses coutures à votre lame."
                 ),
-                "image": None,
                 "transitions": {"victory": "depouille_ecorche", "flee": END_FLEE},
             },
             "ecorche_embuscade": {
@@ -1306,7 +1247,6 @@ SCENARIOS = {
                     "poids de chairs dépareillées. Même dans sa charge, il garde ses "
                     "coutures repliées contre lui, loin de votre lame."
                 ),
-                "image": None,
                 "transitions": {"victory": "depouille_ecorche", "flee": END_FLEE},
             },
             "depouille_ecorche": {
@@ -1319,7 +1259,6 @@ SCENARIOS = {
                     "les ruines d'un fortin adosse à la falaise : l'ancien hôpital de "
                     "campagne du val."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -1353,7 +1292,6 @@ SCENARIOS = {
                     "eau qui n'a jamais désaoulé du fer."
                 ),
                 "restore_fraction": 0.5,
-                "image": None,
                 "transitions": {"continue": "porte_fortin"},
             },
             "porte_fortin": {
@@ -1365,7 +1303,6 @@ SCENARIOS = {
                     "de viande et un bruit régulier, comme une mastication. Une "
                     "serrure d'officier attend sa clé, à moins de passer en force."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "ouvrir_avec_cle",
@@ -1419,7 +1356,6 @@ SCENARIOS = {
                     "poches de charnier désormais repérées, jusqu'à l'amas de chairs "
                     "de l'écorché."
                 ),
-                "image": None,
                 "transitions": {"continue": "depouille_retour"},
             },
             "depouille_retour": {
@@ -1429,7 +1365,6 @@ SCENARIOS = {
                     "l'officier à galons presque entier en son cœur. Derrière vous, "
                     "la porte de fer du fortin attend au fond du val."
                 ),
-                "image": None,
                 "triggers": [
                     {
                         "id": "fouiller",
@@ -1459,7 +1394,6 @@ SCENARIOS = {
                     "de fer du fortin, derrière laquelle la mastication continue, "
                     "régulière."
                 ),
-                "image": None,
                 "transitions": {"continue": "porte_fortin"},
             },
             "charognard": {
@@ -1473,7 +1407,6 @@ SCENARIOS = {
                     "craquer comme une outre trop pleine, ballotte sous lui. Il se "
                     "redresse en la tenant haute, hors d'atteinte."
                 ),
-                "image": None,
                 "transitions": {"victory": "salle_des_blesses", "flee": END_FLEE},
             },
             "charognard_embuscade": {
@@ -1486,7 +1419,6 @@ SCENARIOS = {
                     "dans sa furie, il garde sa panse distendue — tendue à craquer "
                     "comme une outre trop pleine — tournée loin de votre lame."
                 ),
-                "image": None,
                 "transitions": {"victory": "salle_des_blesses", "flee": END_FLEE},
             },
             "salle_des_blesses": {
@@ -1504,7 +1436,6 @@ SCENARIOS = {
                     "cour arrière, prêt depuis vingt ans, jamais allume. Au chevet du "
                     "dernier lit, une lampe brule encore."
                 ),
-                "image": None,
                 "transitions": {"continue": "epreuve_de_la_panseuse"},
             },
             "epreuve_de_la_panseuse": {
@@ -1521,7 +1452,6 @@ SCENARIOS = {
                     "m'arrête avec lui ; ce val m'a bu trois jours et trois nuits, et "
                     "il en est rouge encore. Qui suis-je ? Tu as trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "la Panseuse des morts, chirurgienne des deux armées restée au "
@@ -1582,7 +1512,6 @@ SCENARIOS = {
                     "montre ni haine ni peur : seulement la lassitude de celle qui a "
                     "déjà tout recousu — et qui défendra ses morts jusqu'au bout."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -1601,7 +1530,6 @@ SCENARIOS = {
                     "milieu d'eux, droite dans les flammes, et le val, pour la "
                     "première fois en vingt ans, se tait."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -1615,7 +1543,6 @@ SCENARIOS = {
                     "mais vous aurez brule avec eux la seule âme qui les a soignés "
                     "jusqu'au bout."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },
@@ -1850,7 +1777,6 @@ SCENARIOS = {
                     "totale, et le silence plus profond qu'aucun silence que vous "
                     "ayez jamais connu."
                 ),
-                "image": None,
                 "transitions": {"continue": "sas_endommage"},
             },
             "sas_endommage": {
@@ -1866,7 +1792,6 @@ SCENARIOS = {
                     "courant d'air qui s'échappe."
                 ),
                 "resolution": "jugement",
-                "image": None,
                 "reward": {"resource": "stamina", "amount": 15},
                 "penalty": {"amount": 10},
                 "transitions": {"REUSSITE": "patrouille_du_drone", "PARTIEL": "patrouille_du_drone", "ECHEC": "patrouille_du_drone"},
@@ -1874,7 +1799,6 @@ SCENARIOS = {
             "patrouille_du_drone": {
                 "type": "combat",
                 "enemy_key": "drone_de_maintenance",
-                "image": None,
                 "transitions": {"victory": "epreuve_de_la_conscience", "flee": END_FLEE},
             },
             "epreuve_de_la_conscience": {
@@ -1896,7 +1820,6 @@ SCENARIOS = {
                     "chaque chose finit par m'y trouver ; entre les étoiles, je suis "
                     "tout ce qui reste. Qui suis-je ? Tu as trois chances.'"
                 ),
-                "image": None,
                 "max_attempts": 3,
                 "riddle_master": (
                     "la Conscience de l'Horizon, intelligence de bord qui a fusionné "
@@ -1964,7 +1887,6 @@ SCENARIOS = {
                     "est partout à la fois dans les parois du vaisseau qu'elle "
                     "habite, et chaque surface autour de vous devient une arme."
                 ),
-                "image": None,
                 "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
             },
             "epilogue_sagesse": {
@@ -1980,7 +1902,6 @@ SCENARIOS = {
                     "retombe — mais un silence différent, cette fois, presque "
                     "paisible."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
             "epilogue_combat": {
@@ -1994,7 +1915,6 @@ SCENARIOS = {
                     "vous venez d'éteindre la dernière chose qui, ici, se souvenait "
                     "encore de quelqu'un."
                 ),
-                "image": None,
                 "transitions": {"continue": END_VICTORY},
             },
         },

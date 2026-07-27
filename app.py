@@ -19,9 +19,9 @@ POST /play répond en JSON :
   sauvegarde le journal dans sessionStorage pour survivre à un rafraichissement ;
 - ou {"redirect": url} en fin de partie (le JS purge alors le journal sauvegardé).
 
-Direction "peu d'images" : seules subsistent l'image épique d'ouverture du scenario
-(première entrée du journal) et les images de fin de combat (ennemi vaincu / héros
-vaincu), insérées comme des illustrations dans le livre. Tout le reste est du texte.
+Direction images (2026-07-27) : la seule image du jeu est la vignette épique HD de
+chaque scenario sur la page de choix (menu). En partie, tout est du texte — plus
+d'image d'ouverture dans le journal ni d'images de fin de combat.
 """
 
 import os
@@ -44,7 +44,7 @@ from main import (
     pick_enemy,
     resolve_transition,
 )
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS, scene_image_path
+from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS, intro_image_path
 
 load_dotenv()
 
@@ -88,16 +88,18 @@ def llm_notice_entries() -> list:
 
 
 def static_url_if_exists(rel: str):
-    """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — les
-    nouvelles scènes (et les nouveaux ennemis) n'ont plus vocation à être tous
-    illustres (direction "peu d'images")."""
+    """URL d'un fichier statique, ou None s'il n'existe pas sur le disque — un
+    scenario dont la vignette d'intro n'est pas encore générée s'affiche simplement
+    sans image dans le menu."""
     if not os.path.exists(os.path.join(app.static_folder, rel)):
         return None
     return url_for("static", filename=rel)
 
 
-def image_url(scenario_key: str, scene_id: str, scene: dict):
-    return static_url_if_exists("images/" + scene_image_path(scenario_key, scene_id, scene))
+def menu_image_url(scenario_key: str):
+    """URL de la vignette épique HD d'un scenario pour la page de choix, ou None si
+    elle n'est pas encore générée."""
+    return static_url_if_exists("images/" + intro_image_path(scenario_key))
 
 
 def current_scenario_and_scene():
@@ -122,15 +124,9 @@ def render_entries(entries: list) -> list:
 
 
 def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scene: dict) -> list:
-    """Entrées de journal à l'entrée d'une scène : texte d'ouverture, précédé de
-    l'image épique du scenario s'il s'agit de sa scène de départ, suivi des gains de
-    repos le cas échéant. Le séparateur entre scènes est ajoute par l'appelant."""
+    """Entrées de journal à l'entrée d'une scène : texte d'ouverture, suivi des gains
+    de repos le cas échéant. Le séparateur entre scènes est ajoute par l'appelant."""
     entries = []
-    if scene_id == scenario["start"]:
-        src = image_url(scenario_key, scene_id, scene)
-        if src:
-            entries.append({"type": "image", "src": src, "alt": scenario_key})
-
     if scene["type"] == "combat":
         enemy = session.get("enemy")
         text = scene.get("intro_override") or (enemy["intro"] if enemy else "")
@@ -148,7 +144,7 @@ def scene_opening_entries(scenario_key: str, scenario: dict, scene_id: str, scen
     return entries
 
 
-def last_turn_entries(last_turn: dict, enemy: dict) -> list:
+def last_turn_entries(last_turn: dict) -> list:
     """Entrées de journal correspondant au résultat d'un tour déjà résolu (stocke dans
     la session). Utilise à la fois au moment du POST (nouvelles entrées à ajouter) et
     au rechargement de la page (re-amorçage du journal si sessionStorage est vide)."""
@@ -188,17 +184,6 @@ def last_turn_entries(last_turn: dict, enemy: dict) -> list:
             })
         if resolution.get("resource_note"):
             entries.append({"type": "result", "text": resolution["resource_note"]})
-
-        # Illustration de fin de combat (si elle existe) : une ponctuation dramatique
-        # insérée dans le livre, pas une image de scène.
-        trigger = last_turn.get("transition_outcome")
-        death_img = None
-        if trigger == "victory" and enemy:
-            death_img = static_url_if_exists(f"images/enemies/{enemy['key']}_mort.png")
-        elif trigger == "defeat":
-            death_img = static_url_if_exists("images/hero_mort.png")
-        if death_img:
-            entries.append({"type": "image", "src": death_img, "alt": "issue du combat"})
 
     return entries
 
@@ -267,7 +252,7 @@ def menu():
                 "key": key,
                 "title": key.replace("_", " ").title(),
                 "text": start_scene.get("text", ""),
-                "image": image_url(key, start_id, start_scene),
+                "image": menu_image_url(key),
             }
         )
     return render_template("menu.html", entries=entries)
@@ -301,7 +286,7 @@ def play():
     entries = scene_opening_entries(scenario_key, scenario, scene_id, scene)
     last_turn = session.get("last_turn") or {}
     if last_turn.get("kind") in ("narrative", "combat", "enigme"):
-        entries += last_turn_entries(last_turn, session.get("enemy"))
+        entries += last_turn_entries(last_turn)
 
     player = session["player"]
     return render_template(
@@ -445,7 +430,7 @@ def play_post():
     else:
         abort(500)
 
-    entries += llm_notice_entries() + last_turn_entries(session["last_turn"], session.get("enemy"))
+    entries += llm_notice_entries() + last_turn_entries(session["last_turn"])
     return jsonify(
         entries=render_entries(entries),
         panel=render_sidebar(),

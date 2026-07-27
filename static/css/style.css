@@ -207,21 +207,6 @@ body {
     background: linear-gradient(90deg, transparent, rgba(212, 175, 111, 0.35), transparent);
 }
 
-/* Illustrations du livre : planches peintes pleine largeur, cadre d'or ancien et
-   halo arcanique — plus de rendu pixelisé, place à la peinture épique. */
-.entry-image img {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border: 1px solid var(--border-gold);
-    outline: 1px solid rgba(212, 175, 111, 0.18);
-    outline-offset: 3px;
-    border-radius: 3px;
-    display: block;
-    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.55), 0 0 22px rgba(101, 78, 190, 0.12);
-    margin: 6px 0;
-}
-
 /* ── Fiche latérale ──────────────────────────────────────────────────────── */
 
 .side-panel {
