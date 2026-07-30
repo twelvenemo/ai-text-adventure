@@ -44,7 +44,21 @@ from main import (
     pick_enemy,
     resolve_transition,
 )
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ITEMS, SCENARIOS, intro_image_path
+from scenario import END_DEFEAT, END_FLEE, END_VICTORY, SCENARIOS, intro_image_path
+from translations import (
+    DEFAULT_LANG,
+    INTENSITY_DISPLAY,
+    RESOURCE_DISPLAY,
+    ROLL_DISPLAY,
+    SUPPORTED_LANGS,
+    UI,
+    item_name,
+    localize_enemy,
+    localized_scene,
+    scenario_title,
+    t,
+    translate_resource_note,
+)
 
 load_dotenv()
 
@@ -53,11 +67,28 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY") or "dev-cle-non-secrete-a-changer
 
 provider = get_provider()
 
+# Clé de fin -> (classe CSS de la page de fin, clé de traduction du message).
 END_MESSAGES = {
-    END_VICTORY: ("victoire", "Vous avez triomphé ! VICTOIRE FINALE."),
-    END_DEFEAT: ("defaite", "GAME OVER."),
-    END_FLEE: ("fuite", "Vous quittez les lieux, la quête reste inachevée."),
+    END_VICTORY: ("victoire", "end_victory"),
+    END_DEFEAT: ("defaite", "end_defeat"),
+    END_FLEE: ("fuite", "end_flee"),
 }
+
+
+def menu_lang() -> str:
+    """Langue PRÉFÉRÉE du joueur (choisie sur le menu, mémorisée en session) — sert
+    à afficher le menu et à lancer la partie suivante. Défaut : l'anglais."""
+    lang = session.get("lang")
+    return lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
+
+
+def current_lang() -> str:
+    """Langue de la partie EN COURS : figée au lancement (`session["game_lang"]`,
+    posée par POST /start) pour qu'une bascule ultérieure sur le menu ne mélange pas
+    deux langues dans un journal déjà écrit. Hors partie, c'est la préférence du
+    menu qui s'applique."""
+    lang = session.get("game_lang")
+    return lang if lang in SUPPORTED_LANGS else menu_lang()
 
 
 def friendly_error_message(exc: Exception) -> str:
@@ -69,13 +100,8 @@ def friendly_error_message(exc: Exception) -> str:
     if isinstance(exc, AllProvidersExhaustedError):
         return str(exc)
     if is_quota_error(exc):
-        return (
-            "Le fournisseur LLM a atteint sa limite de requêtes (quota par minute ou "
-            "par jour). Attends quelques instants avant de réessayer, ou renseigne "
-            "LLM_FALLBACK_PROVIDERS dans .env pour basculer automatiquement sur "
-            "d'autres fournisseurs en cas de quota épuisé."
-        )
-    return f"Erreur inattendue : {exc}"
+        return t(current_lang(), "quota_error")
+    return t(current_lang(), "unexpected_error", error=exc)
 
 
 def llm_notice_entries() -> list:
@@ -104,13 +130,20 @@ def menu_image_url(scenario_key: str):
 
 def current_scenario_and_scene():
     """Renvoie (scenario_key, scenario, scene_id, scène) pour la partie en cours, ou
-    (None, None, None, None) si aucune partie n'est en cours dans la session."""
+    (None, None, None, None) si aucune partie n'est en cours dans la session. La scène
+    renvoyée est LOCALISÉE dans la langue de la partie (textes traduits, mécanique
+    identique) : tout le reste du code la manipule sans se soucier de la langue."""
     scenario_key = session.get("scenario_key")
     if scenario_key is None or scenario_key not in SCENARIOS:
         return None, None, None, None
     scenario = SCENARIOS[scenario_key]
     scene_id = session["current_scene_id"]
-    return scenario_key, scenario, scene_id, scenario["scenes"][scene_id]
+    return scenario_key, scenario, scene_id, localized_scene(scenario_key, scene_id, current_lang())
+
+
+def pool_label(pool_key: str, lang: str) -> str:
+    """Nom affichable d'une jauge de ressource ("stamina"/"magic") dans la langue."""
+    return t(lang, "gauge_stamina" if pool_key == "stamina" else "gauge_magic").lower()
 
 
 # ─── Journal de partie : construction des entrées ─────────────────────────────
@@ -139,7 +172,8 @@ def scene_opening_entries(scene: dict) -> list:
         if last_turn.get("kind") == "rest":
             entries.append({
                 "type": "result", "css": "reward",
-                "text": f"+{last_turn['stamina_gain']} endurance, +{last_turn['magic_gain']} magie",
+                "text": t(current_lang(), "rest_gains",
+                          stamina=last_turn["stamina_gain"], magic=last_turn["magic_gain"]),
             })
     return entries
 
@@ -150,40 +184,52 @@ def last_turn_entries(last_turn: dict) -> list:
     au rechargement de la page (re-amorçage du journal si sessionStorage est vide)."""
     entries = []
     kind = last_turn.get("kind")
+    lang = current_lang()
 
     if kind == "narrative":
         entries.append({"type": "narration", "text": last_turn["narrative"]})
-        entries.append({"type": "result", "text": f"Résultat : {last_turn['roll_outcome']}"})
+        roll = ROLL_DISPLAY[lang].get(last_turn["roll_outcome"], last_turn["roll_outcome"])
+        entries.append({"type": "result", "text": t(lang, "roll_result", roll=roll)})
         if last_turn.get("reward_applied"):
             pool_key, amount = last_turn["reward_applied"]
-            entries.append({"type": "result", "css": "reward", "text": f"+{amount} {pool_key}"})
+            entries.append({"type": "result", "css": "reward",
+                            "text": f"+{amount} {pool_label(pool_key, lang)}"})
         if last_turn.get("penalty_applied"):
-            entries.append({"type": "result", "css": "penalty", "text": f"-{last_turn['penalty_applied']} PV"})
+            entries.append({"type": "result", "css": "penalty",
+                            "text": f"-{last_turn['penalty_applied']} {t(lang, 'gauge_hp')}"})
 
     elif kind == "enigme":
         entries.append({"type": "narration", "text": last_turn["narrative"]})
         if last_turn.get("item_gained_name"):
-            entries.append({"type": "result", "css": "reward", "text": f"+ Objet : {last_turn['item_gained_name']}"})
+            entries.append({"type": "result", "css": "reward",
+                            "text": t(lang, "item_gained", name=last_turn["item_gained_name"])})
         if last_turn.get("attempts_left") is not None and not last_turn.get("transition_outcome"):
-            entries.append({"type": "result", "css": "penalty", "text": f"Essais restants : {last_turn['attempts_left']}"})
+            entries.append({"type": "result", "css": "penalty",
+                            "text": t(lang, "attempts_left", n=last_turn["attempts_left"])})
 
     elif kind == "combat":
         result = last_turn["result"]
         resolution = last_turn["resolution"]
         entries.append({"type": "narration", "text": result["narrative"]})
         if resolution.get("finisher_hint"):
-            entries.append({"type": "result", "css": "reward", "text": "Mise à mort ! Vous avez percé la faille de la créature."})
+            entries.append({"type": "result", "css": "reward", "text": t(lang, "finisher_done")})
         else:
             entries.append({
                 "type": "result",
-                "text": (
-                    f"{result['action_category']} (intensité {resolution['effective_intensity']}, "
-                    f"ressource {result['resource_type']}) — jet : {result['roll_outcome']} — "
-                    f"dégâts infligés {resolution['enemy_dmg']} / subis {resolution['player_dmg']}"
+                "text": t(
+                    lang, "combat_line",
+                    category=result["action_category"],
+                    intensity=INTENSITY_DISPLAY[lang].get(
+                        resolution["effective_intensity"], resolution["effective_intensity"]),
+                    resource=RESOURCE_DISPLAY[lang].get(
+                        result["resource_type"], result["resource_type"]),
+                    roll=ROLL_DISPLAY[lang].get(result["roll_outcome"], result["roll_outcome"]),
+                    dealt=resolution["enemy_dmg"], taken=resolution["player_dmg"],
                 ),
             })
         if resolution.get("resource_note"):
-            entries.append({"type": "result", "text": resolution["resource_note"]})
+            entries.append({"type": "result",
+                            "text": translate_resource_note(resolution["resource_note"], lang)})
 
     return entries
 
@@ -203,15 +249,19 @@ def current_form_mode(scene: dict, last_turn: dict) -> str:
 
 def render_sidebar() -> str:
     """Fragment HTML de la fiche latérale (titre, jauges, inventaire, ennemi)."""
-    scenario_key, scenario, _, _ = current_scenario_and_scene()
+    scenario_key, _, _, _ = current_scenario_and_scene()
+    lang = current_lang()
     player = session["player"]
     return render_template(
         "_sidebar.html",
-        scenario_title=(scenario or {}).get("title") or scenario_key.replace("_", " ").title(),
+        scenario_title=scenario_title(scenario_key, lang) if scenario_key else "",
         player=player,
         enemy=session.get("enemy"),
-        inventory_names=[ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
+        inventory_names=[item_name(item_id, lang) for item_id in player.get("inventory", [])],
+        ui=UI[lang],
     )
+
+
 
 
 def error_response(exc: Exception):
@@ -219,13 +269,16 @@ def error_response(exc: Exception):
     annonces de bascule éventuelles), l'état du jeu n'est pas modifié, le joueur peut
     simplement retenter son action."""
     entries = llm_notice_entries()
-    entries.append({"type": "error", "text": friendly_error_message(exc) + " (réessaie ton action)"})
+    entries.append({"type": "error",
+                    "text": friendly_error_message(exc) + t(current_lang(), "retry_suffix")})
     return jsonify(entries=render_entries(entries), panel=render_sidebar(), form="action")
 
 
 def enter_scene(scene_id: str, scene: dict) -> None:
     """Applique les effets automatiques d'entrée dans une scène (restauration de repos,
-    instanciation de l'ennemi) et réinitialise l'état propre à la scène précédente."""
+    instanciation de l'ennemi) et réinitialise l'état propre à la scène précédente.
+    L'ennemi instancié est localisé une fois pour toutes (nom, intro, personnalité,
+    finisher) : la session porte donc déjà la bonne langue."""
     session["current_scene_id"] = scene_id
     session["enemy"] = None
     session["messages"] = []
@@ -238,24 +291,32 @@ def enter_scene(scene_id: str, scene: dict) -> None:
         session["player"] = player
         session["last_turn"] = {"kind": "rest", **gains}
     elif scene["type"] == "combat":
-        session["enemy"] = pick_enemy(scene)
+        session["enemy"] = localize_enemy(pick_enemy(scene), current_lang())
 
 
 @app.route("/")
 def menu():
+    """Page de choix : la langue se choisit ici (?lang=fr|en, mémorisée en session).
+    Par défaut, le jeu est en anglais (translations.DEFAULT_LANG)."""
+    requested = request.args.get("lang")
+    if requested in SUPPORTED_LANGS:
+        session["lang"] = requested
+    lang = menu_lang()
+
     entries = []
     for key, scenario in SCENARIOS.items():
         start_id = scenario["start"]
-        start_scene = scenario["scenes"][start_id]
         entries.append(
             {
                 "key": key,
-                "title": scenario.get("title") or key.replace("_", " ").title(),
-                "text": start_scene.get("text", ""),
+                "title": scenario_title(key, lang),
+                "text": localized_scene(key, start_id, lang).get("text", ""),
                 "image": menu_image_url(key),
             }
         )
-    return render_template("menu.html", entries=entries)
+    return render_template(
+        "menu.html", entries=entries, lang=lang, langs=SUPPORTED_LANGS, ui=UI[lang]
+    )
 
 
 @app.route("/start/<scenario_key>", methods=["POST"])
@@ -264,13 +325,19 @@ def start(scenario_key: str):
         abort(404)
     scenario = SCENARIOS[scenario_key]
     start_id = scenario["start"]
+    # La langue de la partie est FIXÉE ici, à partir de la préférence du menu : une
+    # bascule ultérieure sur le menu ne doit pas mélanger deux langues dans un
+    # journal déjà écrit (session["game_lang"] prime sur session["lang"]).
+    lang = menu_lang()
     session.clear()
+    session["lang"] = lang
+    session["game_lang"] = lang
     session["scenario_key"] = scenario_key
     session["player"] = new_player()
     # Identifiant de partie : clé du journal sauvegardé côté client (sessionStorage),
     # pour qu'une nouvelle partie ne réaffiche jamais le journal de la précédente.
     session["game_id"] = uuid.uuid4().hex[:12]
-    enter_scene(start_id, scenario["scenes"][start_id])
+    enter_scene(start_id, localized_scene(scenario_key, start_id, lang))
     return redirect(url_for("play"))
 
 
@@ -288,16 +355,18 @@ def play():
     if last_turn.get("kind") in ("narrative", "combat", "enigme"):
         entries += last_turn_entries(last_turn)
 
+    lang = current_lang()
     player = session["player"]
     return render_template(
         "scene.html",
-        scenario_title=scenario.get("title") or scenario_key.replace("_", " ").title(),
+        scenario_title=scenario_title(scenario_key, lang),
         game_id=session.get("game_id", "legacy"),
         journal_seed="".join(render_entries(entries)),
         form_mode=current_form_mode(scene, session.get("last_turn")),
         player=player,
         enemy=session.get("enemy"),
-        inventory_names=[ITEMS.get(item_id, item_id) for item_id in player.get("inventory", [])],
+        inventory_names=[item_name(item_id, lang) for item_id in player.get("inventory", [])],
+        ui=UI[lang],
     )
 
 
@@ -330,7 +399,7 @@ def play_post():
             session["end"] = {"kind": kind, "message": message}
             return jsonify(redirect=url_for("end"))
 
-        next_scene = scenario["scenes"][next_id]
+        next_scene = localized_scene(scenario_key, next_id, current_lang())
         enter_scene(next_id, next_scene)
         entries = [{"type": "divider"}] + scene_opening_entries(next_scene)
         return jsonify(
@@ -345,9 +414,11 @@ def play_post():
 
     entries = [{"type": "action", "text": action_text}]
     scene_type = scene["type"]
+    lang = current_lang()
 
     if scene_type == "narrative":
-        messages = [{"role": "user", "content": build_narrative_turn(player, scene["text"], action_text)}]
+        messages = [{"role": "user",
+                     "content": build_narrative_turn(player, scene["text"], action_text, lang)}]
         try:
             result = provider.get_narrative_response(messages, resolution=scene.get("resolution", "chance"))
         except Exception as exc:
@@ -366,14 +437,14 @@ def play_post():
         }
 
     elif scene_type == "enigme":
-        trigger_ids = [t["id"] for t in scene["triggers"]]
+        trigger_ids = [trig["id"] for trig in scene["triggers"]]
         messages = [{"role": "user", "content": build_puzzle_turn(scene, action_text)}]
         attempts = session.get("puzzle_attempts", 0)
         summary = None
         try:
             matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
             summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
-            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary)
+            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary, lang)
         except Exception as exc:
             # apply_puzzle_attempt a pu ajouter un objet avant que la narration échoue :
             # on le retire pour que la tentative rejouée reparte d'un état propre (le
@@ -388,7 +459,7 @@ def play_post():
             "kind": "enigme",
             "narrative": narrative,
             "status": summary["status"],
-            "item_gained_name": ITEMS.get(summary["item_gained"]) if summary["item_gained"] else None,
+            "item_gained_name": item_name(summary["item_gained"], lang) if summary["item_gained"] else None,
             "attempts_left": summary["attempts_left"],
             "transition_outcome": summary["transition_outcome"],
         }
@@ -396,7 +467,7 @@ def play_post():
     elif scene_type == "combat":
         enemy = session["enemy"]
         messages = session["messages"]
-        messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
+        messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text, lang)})
         finisher = enemy.get("finisher")
         try:
             classification = provider.get_action_classification(messages, finisher=finisher)
@@ -443,12 +514,24 @@ def end():
     end_info = session.get("end")
     if end_info is None:
         return redirect(url_for("menu"))
-    return render_template("end.html", end_info=end_info)
+    lang = current_lang()
+    # "message" est une CLÉ de traduction (END_MESSAGES) : elle se traduit ici, à
+    # l'affichage, et pas au moment où la fin est enregistrée en session.
+    return render_template(
+        "end.html",
+        end_kind=end_info["kind"],
+        end_message=t(lang, end_info["message"]),
+        ui=UI[lang],
+    )
 
 
 @app.route("/quit", methods=["POST"])
 def quit_game():
+    """Abandon de la partie : la préférence de langue survit au retour au menu (la
+    langue figée de la partie, elle, disparaît avec la partie)."""
+    lang = menu_lang()
     session.clear()
+    session["lang"] = lang
     return redirect(url_for("menu"))
 
 

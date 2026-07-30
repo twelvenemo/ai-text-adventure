@@ -444,6 +444,40 @@ button.secondary:hover:not(:disabled) {
     color: var(--text);
 }
 
+/* ── Choix de la langue (menu) : deux sceaux discrets sous le titre ──────── */
+
+.lang-switch {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 20px;
+}
+
+.lang-option {
+    display: inline-block;
+    padding: 3px 12px;
+    border: 1px solid rgba(212, 175, 111, 0.25);
+    border-radius: 3px;
+    color: var(--muted);
+    text-decoration: none;
+    font-variant: small-caps;
+    letter-spacing: 0.18em;
+    font-size: 0.78em;
+    transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lang-option:hover {
+    color: var(--text);
+    border-color: rgba(212, 175, 111, 0.5);
+}
+
+.lang-option.current {
+    color: #171004;
+    background: linear-gradient(180deg, #e0bd7e, #b28a4a);
+    border-color: rgba(212, 175, 111, 0.5);
+    box-shadow: 0 0 14px rgba(101, 78, 190, 0.22);
+}
+
 /* ── Menu des scénarios : des couvertures de grimoire ────────────────────── */
 
 .menu-list {

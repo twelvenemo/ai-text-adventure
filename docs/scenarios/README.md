@@ -7,6 +7,10 @@ transitions, objets et embranchements.
 > de son scénario dans `scenario.py` (scène ajoutée/supprimée, transition changée,
 > déclencheur d'énigme, objet, récompense/pénalité). Tout nouveau scénario reçoit son
 > fichier ici dès sa création, sur le même modèle.
+>
+> **Depuis le jeu bilingue (2026-07-30)** : toute scène ajoutée ou refondue doit aussi
+> recevoir sa **traduction anglaise** dans `translations.py` — `python3 translations.py`
+> passe au rouge sinon (REGLES_JEU.md §1.14bis). Ces fiches, elles, restent en français.
 
 | Scénario | Fichier | Scènes | Ennemi final |
 |---|---|---|---|

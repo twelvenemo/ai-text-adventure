@@ -1,8 +1,18 @@
 {% extends "base.html" %}
-{% block title %}AI Text Adventure — Choisir un scénario{% endblock %}
+{% block title %}{{ ui.menu_tab_title }}{% endblock %}
 {% block content %}
 <h1>✦ AI Text Adventure ✦</h1>
-<p style="text-align:center; color: var(--muted); font-style: italic;">Les légendes attendent qu'on les éprouve. Choisis la tienne.</p>
+<p style="text-align:center; color: var(--muted); font-style: italic;">{{ ui.menu_tagline }}</p>
+
+{# Choix de la langue : lien simple (?lang=xx), mémorisé en session et figé au
+   lancement d'une partie. Anglais par défaut. #}
+<nav class="lang-switch" aria-label="{{ ui.menu_language }}">
+    {% for code in langs %}
+    <a href="{{ url_for('menu', lang=code) }}"
+       class="lang-option{% if code == lang %} current{% endif %}"
+       {% if code == lang %}aria-current="true"{% endif %}>{{ code|upper }}</a>
+    {% endfor %}
+</nav>
 
 <div class="menu-list">
     {% for entry in entries %}
@@ -10,15 +20,15 @@
         {% if entry.image %}
         <img src="{{ entry.image }}" alt="{{ entry.title }}">
         {% else %}
-        <div class="menu-cover-placeholder" role="img" aria-label="{{ entry.title }} — illustration à venir">
+        <div class="menu-cover-placeholder" role="img" aria-label="{{ entry.title }} — {{ ui.menu_cover_pending }}">
             <span class="ornament">✦</span>
-            <span class="caption">illustration à venir</span>
+            <span class="caption">{{ ui.menu_cover_pending }}</span>
         </div>
         {% endif %}
         <h2>{{ entry.title }}</h2>
         <p class="narrative-text">{{ entry.text }}</p>
         <form class="action-form" method="post" action="{{ url_for('start', scenario_key=entry.key) }}">
-            <button type="submit">Jouer</button>
+            <button type="submit">{{ ui.menu_play }}</button>
         </form>
     </div>
     {% endfor %}

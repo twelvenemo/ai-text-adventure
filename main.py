@@ -162,6 +162,22 @@ def apply_puzzle_attempt(player: dict, scene: dict, matched_id: str, attempts: i
     return summary, attempts
 
 
+def narration_language_directive(lang: str) -> str:
+    """Directive de langue de narration ajoutée aux messages LLM quand la partie
+    n'est pas en français (jeu bilingue 2026-07-30). Les jetons mécaniques
+    (catégories, jets, ids de déclencheurs) restent inchangés — seule la prose
+    narrative change de langue. La console reste en français (valeur par défaut
+    des builders) ; l'appel de CLASSIFICATION n'en a pas besoin : il ne produit
+    que des enums, et la scène/l'ennemi qu'il reçoit sont déjà localisés."""
+    if lang == "en":
+        return (
+            "\n[NARRATION LANGUAGE] English — write ALL narrative prose strictly "
+            "in English (the game is played in English). Keep the JSON keys and "
+            "enum values exactly as specified."
+        )
+    return ""
+
+
 def build_puzzle_turn(scene: dict, action_text: str) -> str:
     """Message utilisateur pour l'appel de MATCHING d'énigme : situation, liste des
     déclencheurs et action du joueur. Seul cet appel voit les déclencheurs — jamais
@@ -244,37 +260,41 @@ def build_puzzle_context(summary: dict) -> str:
     return "\n".join(lines)
 
 
-def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict) -> str:
+def build_puzzle_narrative_turn(scene: dict, action_text: str, summary: dict, lang: str = "fr") -> str:
     """Message utilisateur pour l'appel de NARRATION d'énigme : situation, action et
     résultat mécanique calcule — sans la liste des déclencheurs (anti-fuite)."""
     return (
         f"[SITUATION] {scene['text']}\n"
         f"[ACTION DU JOUEUR] {action_text}"
         + build_puzzle_context(summary)
+        + narration_language_directive(lang)
     )
 
 
-def build_fallback_puzzle_narrative(summary: dict) -> str:
+def build_fallback_puzzle_narrative(summary: dict, lang: str = "fr") -> str:
     """Narration sobre et déterministe d'une tentative d'énigme ratée, bâtie sur les
     hints de la scène — repli quand la garde anti-fuite (solution_words) a épuisé ses
-    relances LLM."""
-    parts = [summary.get("no_match_hint") or "La tentative ne mène à rien."]
+    relances LLM. Les hints viennent de la scène déjà localisée : seul le texte de
+    dernier recours dépend de la langue."""
+    default = "The attempt leads nowhere." if lang == "en" else "La tentative ne mène à rien."
+    parts = [summary.get("no_match_hint") or default]
     attempts_left = summary.get("attempts_left")
     if attempts_left is not None and attempts_left == 0 and summary.get("failure_hint"):
         parts.append(summary["failure_hint"])
     return " ".join(parts)
 
 
-def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: dict) -> str:
+def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: dict, lang: str = "fr") -> str:
     """Appel de narration d'énigme avec garde anti-fuite déterministe (solution_words,
     voir scenario.py) : sur une tentative RATÉE, si la narration contient un mot de la
     solution, on relance l'appel (2 fois max) puis on se replie sur une narration sobre.
     Les consignes anti-fuite du prompt restent la première ligne de défense — cette
     garde couvre le cas où la réponse fait partie du vocabulaire naturel du décor et
     échappe au narrateur malgré la consigne (constaté sur l'épreuve de l'Ancien :
-    ~2 fuites sur 10 tirages Groq avant la garde). Laisse remonter les exceptions du
-    provider (gérées par l'appelant, console comme web)."""
-    messages = [{"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary)}]
+    ~2 fuites sur 10 tirages Groq avant la garde). La scène reçue est déjà localisée :
+    ses solution_words sont donc ceux de la langue jouée. Laisse remonter les exceptions
+    du provider (gérées par l'appelant, console comme web)."""
+    messages = [{"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary, lang)}]
     narrative = provider.get_puzzle_narrative(messages)["narrative"]
     taboo = scene.get("solution_words") or []
     if summary["status"] == "success" or not taboo:
@@ -284,7 +304,7 @@ def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: 
             return narrative
         narrative = provider.get_puzzle_narrative(messages)["narrative"]
     if any(word in narrative.lower() for word in taboo):
-        return build_fallback_puzzle_narrative(summary)
+        return build_fallback_puzzle_narrative(summary, lang)
     return narrative
 
 
@@ -299,22 +319,24 @@ def resolve_transition(scene: dict, outcome: str) -> str:
     return next_id
 
 
-def build_combat_turn(player: dict, enemy: dict, action_text: str) -> str:
+def build_combat_turn(player: dict, enemy: dict, action_text: str, lang: str = "fr") -> str:
     return (
         f"[JOUEUR] PV: {player['hp']}/{player['max_hp']} | "
         f"Endurance: {player['stamina']}/{player['max_stamina']} | "
         f"Magie: {player['magic']}/{player['max_magic']}\n"
         f"[ENNEMI] {enemy['name']} - PV: {enemy['hp']}/{enemy['max_hp']}\n"
         f"[ACTION DU JOUEUR] {action_text}"
+        + narration_language_directive(lang)
     )
 
 
-def build_narrative_turn(player: dict, scene_text: str, action_text: str) -> str:
+def build_narrative_turn(player: dict, scene_text: str, action_text: str, lang: str = "fr") -> str:
     return (
         f"[JOUEUR] Endurance: {player['stamina']}/{player['max_stamina']} | "
         f"Magie: {player['magic']}/{player['max_magic']}\n"
         f"[SITUATION] {scene_text}\n"
         f"[ACTION DU JOUEUR] {action_text}"
+        + narration_language_directive(lang)
     )
 
 

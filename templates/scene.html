@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}{{ scenario_title }} — journal de partie{% endblock %}
+{% block title %}{{ scenario_title }} — {{ ui.scene_tab_suffix }}{% endblock %}
 {% block page_class %}scene-page{% endblock %}
 {% block content %}
 <div class="game-layout" id="game" data-game-id="{{ game_id }}" data-form-mode="{{ form_mode }}">
     <div class="journal-col">
         <div id="journal">{{ journal_seed|safe }}</div>
         <form class="action-form" id="action-form" method="post" action="{{ url_for('play_post') }}">
-            <input type="text" name="action_text" id="action-input" placeholder="Que fais-tu ?" autocomplete="off">
-            <button type="submit" id="action-button">Valider</button>
+            <input type="text" name="action_text" id="action-input" placeholder="{{ ui.action_placeholder }}" autocomplete="off">
+            <button type="submit" id="action-button">{{ ui.action_submit }}</button>
         </form>
     </div>
     <aside id="sidebar">
@@ -22,6 +22,12 @@
 // HTML à AJOUTER (jamais un remplacement d'écran), et le journal complet est sauvegardé
 // dans sessionStorage (clé par game_id) pour survivre à un rafraîchissement — le cookie
 // de session serveur est trop petit (~4 Ko) pour porter l'historique.
+const LABELS = {
+    submit: {{ ui.action_submit|tojson }},
+    cont: {{ ui.action_continue|tojson }},
+    thinking: {{ ui.gm_thinking|tojson }},
+    networkError: {{ ui.network_error|tojson }},
+};
 const game = document.getElementById('game');
 const journal = document.getElementById('journal');
 const form = document.getElementById('action-form');
@@ -33,7 +39,7 @@ function setFormMode(mode) {
     const isAction = mode === 'action';
     input.style.display = isAction ? '' : 'none';
     input.required = isAction;   // un champ requis mais caché bloquerait la soumission
-    button.textContent = isAction ? 'Valider' : 'Continuer';
+    button.textContent = isAction ? LABELS.submit : LABELS.cont;
 }
 
 // La narration "en cours" est la dernière entrée scène/narration du journal : elle
@@ -62,7 +68,7 @@ async function onActionSubmit(event) {
 
     input.disabled = true;
     button.disabled = true;
-    button.textContent = 'Le Maître du Jeu réfléchit...';
+    button.textContent = LABELS.thinking;
     form.classList.add('thinking');
 
     try {
@@ -83,7 +89,7 @@ async function onActionSubmit(event) {
         saveJournal();
     } catch (err) {
         button.textContent = originalLabel;
-        alert('Erreur réseau, réessaie : ' + err);
+        alert(LABELS.networkError + err);
     } finally {
         input.disabled = false;
         button.disabled = false;
