@@ -111,10 +111,12 @@ Comportement du compteur :
   intelligente est l'énigme.
 - **`epilogue_sagesse`** (narration) → `END_VICTORY` : le gardien s'incline (« rares
   sont ceux qui écoutent le monde autour d'eux ») — la fin « maligne », sans embûche —
-  et **murmure un secret de bestiaire en récompense : la faille du troll des cavernes**
-  (frapper les fissures bleues de sa carapace, finisher `frapper_les_fissures`,
-  utilisable dans `les_cavernes_oubliees`). L'intelligence dans un scénario accélère
-  la progression dans un autre.
+  et livre la **parole de sagesse** du scénario, tirée du thème du torrent : ceux qui
+  traversent pensent déjà à l'autre rive et marchent des années au-dessus du torrent
+  sans l'entendre ; le jour où il emporte les piles, ils parlent de malchance. « Ce qui
+  gronde sous tes pieds ne se taira pas parce que tu as cessé d'y prêter l'oreille.
+  Écoute-le tant qu'il n'est encore qu'un murmure. » **Aucun secret de bestiaire**
+  (§1.9ter) : le gardien y révélait la faille du troll jusqu'au 2026-07-31.
 - **`epilogue_combat`** (narration) → `END_VICTORY` : le colosse s'effondre, victoire
   payée au prix fort.
 
@@ -134,5 +136,7 @@ Comportement du compteur :
   morts sur cet enchaînement en simulation (REGLES_JEU.md §1.8) — le boss évitable
   est une vraie menace, l'énigme une vraie porte de sortie.
 - ~~Une récompense propre à la voie de la sagesse (objet, indice pour un autre
-  scénario) renforcerait le choix « répondre plutôt que combattre ».~~ **Fait le
-  2026-07-15** : le gardien révèle la faille du troll dans `epilogue_sagesse`.
+  scénario) renforcerait le choix « répondre plutôt que combattre ».~~ **Tranché le
+  2026-07-31** : la récompense est une **parole de sagesse**, jamais un objet, un bonus
+  ni un secret de bestiaire (§1.9ter). Le secret de bestiaire essayé le 2026-07-15 a
+  été retiré — il facilitait trop le jeu (retour utilisateur).

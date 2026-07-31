@@ -537,18 +537,24 @@ SCENARIOS = {
             },
             "epilogue_sagesse": {
                 "type": "narration",
-                # Récompense de la voie de la sagesse : un secret de bestiaire — le
-                # finisher du golem (bestiaire.py), utilisable dans lantre_du_golem.
-                # Même boucle que le gardien du pont qui révèle la faille du troll.
+                # Récompense de la voie de la sagesse : une PAROLE tirée du thème de
+                # l'énigme (§1.9ter) — sa dernière phrase reprend l'énoncé même de
+                # l'épreuve (« je réponds toujours, mais jamais la première »). Le
+                # secret de bestiaire qui figurait ici (la faille du golem) a été
+                # retiré le 2026-07-31, retour utilisateur du 2026-07-15.
                 "text": (
                     "La Doyenne s'écarte lentement du trésor. 'Tu écoutes le monde "
                     "comme je l'écoute, voyageur — rares sont ceux qui savent.' Sa "
-                    "voix descend jusqu'au murmure : 'Un présent pour ton oreille "
-                    "juste. Si ta route croise un jour un gardien de pierre au cœur "
-                    "d'un temple englouti, souviens-toi : la rune qui luit sur son "
-                    "front est son âme même. Efface-la, et il retournera au silence.' "
-                    "Le trésor des Cavernes Oubliées est entre vos mains — la légende "
-                    "disait vrai, et vous avez survécu pour la raconter à votre tour."
+                    "tête immense s'incline vers vous, et sa voix emplit la caverne "
+                    "sans jamais s'élever : 'L'écho ne ment pas et ne flatte "
+                    "personne. Il rend exactement ce qu'on lui donne, ni plus fort, "
+                    "ni plus doux. Ceux qui descendent ici en criant s'étonnent "
+                    "toujours que la montagne leur réponde en criant.' Un temps. "
+                    "'Parle au monde comme tu veux qu'il te réponde — et laisse-lui "
+                    "le temps de répondre. Ce qui revient arrive toujours, mais "
+                    "jamais le premier.' Le trésor des Cavernes Oubliées est entre "
+                    "vos mains — la légende disait vrai, et vous avez survécu pour "
+                    "la raconter à votre tour."
                 ),
                 "transitions": {"continue": END_VICTORY},
             },
@@ -871,19 +877,24 @@ SCENARIOS = {
             },
             "epilogue_sagesse": {
                 "type": "narration",
-                # Récompense de la voie de la sagesse : un secret du bestiaire — le
-                # finisher du troll (bestiaire.py), utilisable dans les_cavernes_oubliees.
-                # L'intelligence dans un scénario accélère la progression dans un autre.
+                # Récompense de la voie de la sagesse : une PAROLE tirée du thème de
+                # l'énigme (§1.9ter), jamais un objet ni un bonus. Le secret de
+                # bestiaire qui figurait ici (la faille du troll) a été retiré le
+                # 2026-07-31 — retour utilisateur du 2026-07-15 : « ça facilite trop
+                # le jeu », les finishers ne doivent se découvrir que par les tells.
                 "text": (
                     "Le gardien s'incline imperceptiblement tandis que vous passez : "
                     "'Rares sont ceux qui écoutent le monde autour d'eux, voyageur.' "
-                    "Puis il se penche, et sa voix rocailleuse descend jusqu'au "
-                    "murmure : 'Un présent pour ta sagesse. Si ta route croise un jour "
-                    "un vieux troll des cavernes, regarde les fissures bleues qui "
-                    "veinent sa carapace : c'est sa vie même qui luit là. Frappe au "
-                    "cœur d'une fissure, et le colosse tombera d'un seul coup.' "
-                    "Derrière vous, le torrent gronde toujours au fond du ravin, et la "
-                    "route de la capitale s'ouvre enfin, sans autre embûche."
+                    "Puis sa voix rocailleuse descend, plus lente : 'Ils arrivent à "
+                    "ce pont en pensant déjà à l'autre rive. Ils marchent des années "
+                    "au-dessus du torrent sans jamais l'entendre — et le jour où il "
+                    "emporte les piles, ils parlent de malchance.' Sa main énorme se "
+                    "pose sur la corde du pont, qui ne bouge pas d'un pouce. 'Ce qui "
+                    "gronde sous tes pieds ne se taira pas parce que tu as cessé d'y "
+                    "prêter l'oreille. Écoute-le tant qu'il n'est encore qu'un "
+                    "murmure.' Derrière vous, le torrent gronde toujours au fond du "
+                    "ravin, et la route de la capitale s'ouvre enfin, sans autre "
+                    "embûche."
                 ),
                 "transitions": {"continue": END_VICTORY},
             },

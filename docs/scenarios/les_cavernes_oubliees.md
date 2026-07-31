@@ -206,10 +206,13 @@ essai (elle est intraitable, comme le gardien).
   (2026-07-15) : seule ~13 % de morts profil avisé, entre le troll (9 %) et le gardien
   du pont (18 %) — le gardien reste le plus gros morceau du jeu.
 - **`epilogue_sagesse`** (narration) → `END_VICTORY` : la Doyenne s'écarte (« tu écoutes
-  le monde comme je l'écoute ») et **murmure un secret de bestiaire : la faille du
-  golem de pierre** (effacer la rune de son front, finisher `detruire_la_rune`,
-  utilisable dans `lantre_du_golem`) — même boucle inter-scénarios que le gardien du
-  pont qui révèle la faille du troll.
+  le monde comme je l'écoute ») et livre la **parole de sagesse** du scénario, tirée du
+  thème de l'écho : « L'écho ne ment pas et ne flatte personne. Il rend exactement ce
+  qu'on lui donne, ni plus fort, ni plus doux. […] Parle au monde comme tu veux qu'il te
+  réponde — et laisse-lui le temps de répondre. Ce qui revient arrive toujours, mais
+  jamais le premier. » La dernière phrase reprend l'énoncé même de l'épreuve. **Aucun
+  secret de bestiaire** (§1.9ter) : la Doyenne y révélait la faille du golem jusqu'au
+  2026-07-31.
 - **`epilogue_combat`** (narration) → `END_VICTORY` : la Doyenne s'affaisse « avec la
   lenteur d'une montagne qui s'endort » — victoire payée au prix fort.
 

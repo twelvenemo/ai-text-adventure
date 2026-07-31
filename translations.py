@@ -900,12 +900,16 @@ SCENARIOS_EN = {
                 "text": (
                     "The Elder slowly moves aside from the treasure. 'You listen "
                     "to the world as I listen to it, traveller — few ever learn "
-                    "how.' Her voice sinks to a murmur: 'A gift for your true "
-                    "ear. If your road ever crosses a guardian of stone in the "
-                    "heart of a drowned temple, remember: the rune glowing on his "
-                    "brow is his very soul. Erase it, and he will return to "
-                    "silence.' The treasure of the Forgotten Caves is yours — the "
-                    "legend told true, and you have survived to tell it in turn."
+                    "how.' Her immense head inclines towards you, and her voice "
+                    "fills the cavern without ever rising: 'The echo neither lies "
+                    "nor flatters. It returns exactly what it is given, no louder "
+                    "and no gentler. Those who come down here shouting are always "
+                    "astonished that the mountain answers them shouting.' A "
+                    "pause. 'Speak to the world as you would have it answer you — "
+                    "and give it time to answer. What comes back always comes, "
+                    "but never first.' The treasure of the Forgotten Caves is "
+                    "yours — the legend told true, and you have survived to tell "
+                    "it in turn."
                 ),
             },
             "epilogue_combat": {
@@ -1162,14 +1166,16 @@ SCENARIOS_EN = {
                 "text": (
                     "The guardian bows almost imperceptibly as you pass: 'Rare "
                     "are those who listen to the world around them, traveller.' "
-                    "Then he leans down, and his gravelly voice sinks to a "
-                    "murmur: 'A gift for your wisdom. If your road ever crosses "
-                    "an old cave troll, look to the blue cracks veining its "
-                    "carapace: its very life glows there. Strike at the heart of "
-                    "a crack, and the colossus will fall in a single blow.' "
-                    "Behind you, the torrent still roars at the bottom of the "
-                    "ravine, and the road to the capital finally opens, free of "
-                    "any further snare."
+                    "Then his gravelly voice sinks lower, slower: 'They reach "
+                    "this bridge already thinking of the far bank. They walk "
+                    "above the torrent for years without ever hearing it — and "
+                    "the day it carries off the piers, they call it bad luck.' "
+                    "His enormous hand settles on the bridge rope, which does "
+                    "not shift an inch. 'What roars beneath your feet will not "
+                    "fall silent because you stopped listening to it. Hear it "
+                    "while it is still only a murmur.' Behind you, the torrent "
+                    "still roars at the bottom of the ravine, and the road to "
+                    "the capital finally opens, free of any further snare."
                 ),
             },
             "epilogue_combat": {
