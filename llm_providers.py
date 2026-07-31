@@ -403,6 +403,26 @@ def build_resolution_context(classification: dict, resolution: dict, enemy: dict
     return "\n".join(lines)
 
 
+def _with_tone(system_prompt: str, tone_directive: str) -> str:
+    """Ajoute la consigne de REGISTRE d'un scénario (ton fixe, scenario.TONES) au prompt
+    système d'un appel de NARRATION. La place du ton est ici et pas dans le message
+    utilisateur : mis en dernière règle du système, il pèse assez pour colorer vraiment
+    la prose (essayé d'abord côté message, le registre passait à peine — macabre et
+    comique restaient indiscernables). Jamais appliqué aux appels de classification :
+    ils ne produisent que des enums."""
+    if not tone_directive:
+        return system_prompt
+    return (
+        system_prompt
+        + "\n\nREGISTRE D'ÉCRITURE (impératif, il prime sur le style par défaut de ces "
+        "règles) :\n"
+        + tone_directive
+        + "\nCe registre ne change QUE la manière d'écrire : les faits, les dégâts, "
+        "l'issue et la difficulté restent exactement ceux du résultat mécanique fourni. "
+        "Ne désamorce jamais une menace, ne révèle jamais une solution au nom du ton."
+    )
+
+
 def _inject_resolution_context(messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> list:
     """Renvoie une copie de messages avec le contexte mécanique ajoute au dernier message
     utilisateur, sans modifier la liste originale (qui sera utilisée pour l'historique de
@@ -732,7 +752,8 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
         """Génère la narration d'un tour de combat après résolution mécanique.
         messages : historique incluant le dernier tour utilisateur.
         player : état du joueur après résolution (PV post-dégâts).
@@ -740,7 +761,8 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
         """Résolution d'une scène narrative hors combat.
         messages : liste de {"rôle": "user"|"assistant", "content": str}.
         résolution="chance" (aléatoire) ou "jugement" (déterministe).
@@ -755,7 +777,7 @@ class LLMProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_puzzle_narrative(self, messages: list) -> dict:
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
         """Narration d'une tentative d'énigme, informée du [RÉSULTAT MÉCANIQUE] déjà
         présent dans le message — sans jamais voir les déclencheurs (anti-fuite).
         Retourne : {narrative}."""
@@ -803,18 +825,23 @@ class AnthropicProvider(LLMProvider):
             build_classification_schema(finisher),
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
         return self._call_tool(
             _inject_resolution_context(messages, classification, resolution, enemy, player),
-            COMBAT_NARRATIVE_SYSTEM_PROMPT,
+            _with_tone(COMBAT_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
 
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
         system_prompt = (
             NARRATIVE_SYSTEM_PROMPT_JUGEMENT if resolution == "jugement" else NARRATIVE_SYSTEM_PROMPT_CHANCE
         )
-        return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
+        return self._call_tool(
+            messages, _with_tone(system_prompt, tone_directive),
+            NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA,
+        )
 
     def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
         return self._call_tool(
@@ -823,9 +850,9 @@ class AnthropicProvider(LLMProvider):
             build_puzzle_classification_schema(trigger_ids),
         )
 
-    def get_puzzle_narrative(self, messages: list) -> dict:
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
         return self._call_tool(
-            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            messages, _with_tone(PUZZLE_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
         )
 
@@ -879,18 +906,23 @@ class OpenAIProvider(LLMProvider):
             build_classification_schema(finisher),
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
         return self._call_tool(
             _inject_resolution_context(messages, classification, resolution, enemy, player),
-            COMBAT_NARRATIVE_SYSTEM_PROMPT,
+            _with_tone(COMBAT_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
 
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
         system_prompt = (
             NARRATIVE_SYSTEM_PROMPT_JUGEMENT if resolution == "jugement" else NARRATIVE_SYSTEM_PROMPT_CHANCE
         )
-        return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
+        return self._call_tool(
+            messages, _with_tone(system_prompt, tone_directive),
+            NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA,
+        )
 
     def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
         return self._call_tool(
@@ -899,9 +931,9 @@ class OpenAIProvider(LLMProvider):
             build_puzzle_classification_schema(trigger_ids),
         )
 
-    def get_puzzle_narrative(self, messages: list) -> dict:
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
         return self._call_tool(
-            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            messages, _with_tone(PUZZLE_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
         )
 
@@ -973,19 +1005,21 @@ class OllamaProvider(OpenAIProvider):
             result["matched_finisher"] = FINISHER_NO_MATCH
         return result
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
         return self._call_json_mode(
             _inject_resolution_context(messages, classification, resolution, enemy, player),
-            COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE,
+            _with_tone(COMBAT_NARRATIVE_SYSTEM_PROMPT_JSON_MODE, tone_directive),
         )
 
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
         system_prompt = (
             NARRATIVE_SYSTEM_PROMPT_JUGEMENT_JSON_MODE
             if resolution == "jugement"
             else NARRATIVE_SYSTEM_PROMPT_CHANCE_JSON_MODE
         )
-        return self._call_json_mode(messages, system_prompt)
+        return self._call_json_mode(messages, _with_tone(system_prompt, tone_directive))
 
     def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
         # Pas de schéma force en mode JSON : un petit modèle local peut halluciner un id
@@ -996,8 +1030,10 @@ class OllamaProvider(OpenAIProvider):
             return {"matched_trigger": PUZZLE_NO_MATCH}
         return result
 
-    def get_puzzle_narrative(self, messages: list) -> dict:
-        return self._call_json_mode(messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT_JSON_MODE)
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
+        return self._call_json_mode(
+            messages, _with_tone(PUZZLE_NARRATIVE_SYSTEM_PROMPT_JSON_MODE, tone_directive)
+        )
 
 
 class GeminiProvider(LLMProvider):
@@ -1050,18 +1086,23 @@ class GeminiProvider(LLMProvider):
             build_classification_schema(finisher),
         )
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
         return self._call_tool(
             _inject_resolution_context(messages, classification, resolution, enemy, player),
-            COMBAT_NARRATIVE_SYSTEM_PROMPT,
+            _with_tone(COMBAT_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             COMBAT_NARRATIVE_TOOL_NAME, COMBAT_NARRATIVE_TOOL_DESCRIPTION, COMBAT_NARRATIVE_SCHEMA,
         )
 
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
         system_prompt = (
             NARRATIVE_SYSTEM_PROMPT_JUGEMENT if resolution == "jugement" else NARRATIVE_SYSTEM_PROMPT_CHANCE
         )
-        return self._call_tool(messages, system_prompt, NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA)
+        return self._call_tool(
+            messages, _with_tone(system_prompt, tone_directive),
+            NARRATIVE_TOOL_NAME, NARRATIVE_TOOL_DESCRIPTION, NARRATIVE_SCHEMA,
+        )
 
     def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
         return self._call_tool(
@@ -1070,9 +1111,9 @@ class GeminiProvider(LLMProvider):
             build_puzzle_classification_schema(trigger_ids),
         )
 
-    def get_puzzle_narrative(self, messages: list) -> dict:
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
         return self._call_tool(
-            messages, PUZZLE_NARRATIVE_SYSTEM_PROMPT,
+            messages, _with_tone(PUZZLE_NARRATIVE_SYSTEM_PROMPT, tone_directive),
             PUZZLE_NARRATIVE_TOOL_NAME, PUZZLE_NARRATIVE_TOOL_DESCRIPTION, PUZZLE_NARRATIVE_SCHEMA,
         )
 
@@ -1249,17 +1290,25 @@ class FallbackProvider(LLMProvider):
     def get_action_classification(self, messages: list, finisher: dict = None) -> dict:
         return self._try_in_order(lambda p: p.get_action_classification(messages, finisher=finisher))
 
-    def get_action_narrative(self, messages: list, classification: dict, resolution: dict, enemy: dict, player: dict) -> dict:
-        return self._try_in_order(lambda p: p.get_action_narrative(messages, classification, resolution, enemy, player))
+    def get_action_narrative(self, messages: list, classification: dict, resolution: dict,
+                             enemy: dict, player: dict, tone_directive: str = "") -> dict:
+        return self._try_in_order(
+            lambda p: p.get_action_narrative(
+                messages, classification, resolution, enemy, player, tone_directive
+            )
+        )
 
-    def get_narrative_response(self, messages: list, resolution: str = "chance") -> dict:
-        return self._try_in_order(lambda p: p.get_narrative_response(messages, resolution=resolution))
+    def get_narrative_response(self, messages: list, resolution: str = "chance",
+                               tone_directive: str = "") -> dict:
+        return self._try_in_order(
+            lambda p: p.get_narrative_response(messages, resolution=resolution, tone_directive=tone_directive)
+        )
 
     def get_puzzle_classification(self, messages: list, trigger_ids: list) -> dict:
         return self._try_in_order(lambda p: p.get_puzzle_classification(messages, trigger_ids))
 
-    def get_puzzle_narrative(self, messages: list) -> dict:
-        return self._try_in_order(lambda p: p.get_puzzle_narrative(messages))
+    def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
+        return self._try_in_order(lambda p: p.get_puzzle_narrative(messages, tone_directive))
 
 
 # ─── Factory ──────────────────────────────────────────────────────────────────
@@ -1273,13 +1322,36 @@ _PROVIDER_CLASSES = {
 }
 
 
-def _build_provider(name: str) -> LLMProvider:
+def _split_entry(entry: str) -> tuple:
+    """Découpe une entrée de chaîne "fournisseur[:modèle]" en (nom, modèle|None).
+
+    Le découpage se fait sur le PREMIER ':' seulement : les identifiants de modèle
+    en contiennent eux-mêmes (Ollama : "ollama:qwen2.5:3b" → ("ollama", "qwen2.5:3b")).
+    Seul le nom du fournisseur est normalisé en minuscules — les identifiants de
+    modèle sont sensibles à la casse chez certains fournisseurs."""
+    name, _, model = entry.strip().partition(":")
+    return name.strip().lower(), (model.strip() or None)
+
+
+def _build_provider(entry: str) -> LLMProvider:
+    """Instancie une entrée de chaîne, avec son modèle explicite s'il est précisé.
+
+    Préciser le modèle permet de faire figurer PLUSIEURS FOIS le même fournisseur
+    dans la chaîne avec des modèles différents (2026-07-31) — utile parce que les
+    quotas Groq sont comptés **par modèle** : enchaîner deux modèles Groq cumule
+    leurs quotas avec une seule clé API. Attention, tous les modèles ne tiennent pas
+    le contrat d'appel d'outil forcé du §1.11 (qwen3.6-27b et llama-3.1-8b échouent
+    en `tool_use_failed`, qui n'est PAS une erreur de quota et ne déclenche donc
+    aucun repli) : n'y mettre que des modèles validés."""
+    name, model = _split_entry(entry)
     if name not in _PROVIDER_CLASSES:
         raise ValueError(
             f"Provider LLM inconnu: '{name}'. Utilise {', '.join(sorted(_PROVIDER_CLASSES))}."
         )
-    provider = _PROVIDER_CLASSES[name]()
-    provider.provider_name = name
+    provider = _PROVIDER_CLASSES[name](model) if model else _PROVIDER_CLASSES[name]()
+    # Le nom porte le modèle quand il est explicite : sans cela, une bascule entre
+    # deux modèles du même fournisseur s'annoncerait « groq → groq » au joueur.
+    provider.provider_name = f"{name}:{provider.model}" if model else name
     return provider
 
 
@@ -1291,19 +1363,45 @@ def get_provider(name: str = None) -> LLMProvider:
     FallbackProvider — même seul, il apporte l'erreur claire "aucun crédit restant"
     et le statut interrogeable (status()/probe()). Un repli qui ne peut pas
     s'instancier (clé API manquante, paquet absent) est ignore avec un avertissement
-    plutôt que d'empêcher le jeu de démarrer."""
-    primary_name = (name or os.getenv("LLM_PROVIDER", "anthropic")).lower()
-    chain_names = [primary_name]
-    raw = os.getenv("LLM_FALLBACK_PROVIDERS") or os.getenv("LLM_FALLBACK_PROVIDER") or ""
-    for fallback_name in raw.split(","):
-        fallback_name = fallback_name.strip().lower()
-        if fallback_name and fallback_name not in chain_names:
-            chain_names.append(fallback_name)
+    plutôt que d'empêcher le jeu de démarrer.
 
-    providers = [_build_provider(primary_name)]
-    for fallback_name in chain_names[1:]:
+    Chaque entrée s'écrit "fournisseur" (le modèle vient alors de l'environnement,
+    ex. GROQ_MODEL) ou "fournisseur:modèle" pour le fixer explicitement. Cette
+    seconde forme autorise le MÊME fournisseur plusieurs fois avec des modèles
+    différents — la déduplication porte sur le couple, pas sur le nom seul :
+
+        LLM_PROVIDER=groq:openai/gpt-oss-120b
+        LLM_FALLBACK_PROVIDERS=groq:llama-3.3-70b-versatile,gemini
+
+    Les quotas Groq étant comptés par modèle, une telle chaîne cumule deux quotas
+    avec une seule clé API (voir docs/fournisseurs_llm.md)."""
+    primary_entry = name or os.getenv("LLM_PROVIDER", "anthropic")
+    raw = os.getenv("LLM_FALLBACK_PROVIDERS") or os.getenv("LLM_FALLBACK_PROVIDER") or ""
+    fallback_entries = [e for e in raw.split(",") if e.strip()]
+
+    primary = _build_provider(primary_entry)
+    providers = [primary]
+    # Déduplication sur le modèle EFFECTIF (après instanciation), pas sur le texte de
+    # l'entrée : "groq:llama-3.3-70b-versatile" et "groq" tout court désignent le même
+    # fournisseur si GROQ_MODEL vaut ce modèle — un doublon coûterait un appel perdu à
+    # chaque bascule, puisque les deux entrées s'épuiseraient ensemble.
+    seen = {(_split_entry(primary_entry)[0], primary.model)}
+    for fallback_entry in fallback_entries:
         try:
-            providers.append(_build_provider(fallback_name))
+            provider = _build_provider(fallback_entry)
         except Exception as exc:
-            print(f"[FallbackProvider] repli '{fallback_name}' ignore (instanciation impossible : {exc})")
+            print(
+                f"[FallbackProvider] repli '{fallback_entry.strip()}' ignore "
+                f"(instanciation impossible : {exc})"
+            )
+            continue
+        key = (_split_entry(fallback_entry)[0], provider.model)
+        if key in seen:
+            print(
+                f"[FallbackProvider] repli '{fallback_entry.strip()}' ignore "
+                f"(doublon : {key[0]} / {key[1]} est déjà dans la chaîne)"
+            )
+            continue
+        seen.add(key)
+        providers.append(provider)
     return FallbackProvider(providers)

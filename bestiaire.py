@@ -509,6 +509,105 @@ BESTIARY = {
         "weakness": "MAGIE",
         "strength": "ENDURANCE",
     },
+    # ── Le Guichet des Âmes en Souffrance (ton comique, 2026-07-31) ──────────
+    "troll_du_peage": {
+        "name": "Troll du péage",
+        "intro": (
+            "Le préposé au péage se déplie de sa guérite : deux mètres de granit "
+            "veiné de mousse, un tablier réglementaire qui lui arrive aux genoux "
+            "et une massue posée contre le mur, à portée mais rangée dans le sens "
+            "du règlement. Il consulte la montre à gousset pendue à son cou, "
+            "soupire comme un éboulement, et tamponne quelque chose sur la fiche "
+            "de pointage accrochée à sa ceinture."
+        ),
+        "personality": (
+            "consciencieux et épuisé — un troll qui applique le règlement du péage "
+            "à la lettre parce que c'est le règlement, sans la moindre méchanceté "
+            "personnelle ; parle lentement, en phrases administratives complètes, "
+            "s'excuse presque en frappant et annonce chaque coup comme une "
+            "procédure (« MISE EN DEMEURE. AVERTISSEMENT. RECOUVREMENT FORCÉ ») ; "
+            "toujours à un mot de mentionner sa convention collective, les heures "
+            "supplémentaires qu'on lui doit et la pause de midi qu'il attend "
+            "depuis mille deux cents ans ; entre deux échanges il jette un œil à "
+            "sa montre à gousset et à sa fiche de pointage, qu'il tient plus "
+            "précieusement que sa massue ; quand il est sérieusement blessé, il ne "
+            "s'enrage pas : il se plaint que rien de tout cela ne figure dans sa "
+            "fiche de poste"
+        ),
+        # Ennemi intermédiaire du scénario comique. Calibré entre la goule (130)
+        # et l'écorché (110) : un obstacle sérieux mais franchissable, d'autant
+        # que son finisher est très accessible pour qui écoute ce qu'il raconte.
+        "max_hp": 125,
+        "max_stamina": 90,
+        "max_magic": 5,
+        "attack": (16, 24),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+        # Finisher administratif, pas mortel : le troll ne tombe pas, il DÉBAUCHE.
+        # Le tell est partout dans l'intro et la personnalité (montre à gousset,
+        # fiche de pointage, convention collective, pause attendue depuis 1200 ans).
+        "finisher": {
+            "id": "declarer_la_pause",
+            "description": (
+                "faire valoir au troll que son temps de pause est arrivé, ou "
+                "invoquer sa convention collective, ses horaires, ses heures "
+                "supplémentaires — signaler d'une manière ou d'une autre qu'il "
+                "n'est plus en service ; lui montrer l'heure sur sa propre montre "
+                "compte aussi. Frapper la montre ou la fiche de pointage ne "
+                "compte pas : il faut invoquer le droit, pas détruire l'objet"
+            ),
+            "victory_hint": (
+                "Le troll s'immobilise, consulte sa montre à gousset, puis sa "
+                "fiche de pointage, puis de nouveau sa montre. Un calcul immense "
+                "et très lent s'opère derrière son front de granit. Puis il pose "
+                "sa massue exactement dans l'axe réglementaire, tamponne sa "
+                "fiche, annonce « PAUSE » avec la solennité d'un serment, et "
+                "s'assoit sur un rocher en dépliant un casse-croûte attendu "
+                "depuis douze siècles. Le passage est libre : il n'est plus en "
+                "service, et rien au monde ne le remettra derrière ce guichet "
+                "avant la fin de sa pause."
+            ),
+        },
+    },
+    "la_mort_de_service": {
+        "name": "la Mort de service",
+        "intro": (
+            "Derrière le guichet 14, la silhouette se lève, et elle est très "
+            "grande. La robe noire ne bouge pas dans les courants d'air ; sous le "
+            "capuchon, deux points de lumière bleue vous considèrent avec une "
+            "attention polie. La faux est appuyée contre le classeur, à côté d'un "
+            "mug ébréché portant la mention MEILLEUR EMPLOYÉ DU MOIS. QUELQUE "
+            "CHOSE POUR VOUS ?, demande une voix qui n'emprunte pas l'air pour "
+            "arriver jusqu'à vous."
+        ),
+        "personality": (
+            "courtoise et inexorable — parle en petites capitales, d'une voix "
+            "grave qui semble arriver directement dans le crâne ; ne hausse jamais "
+            "le ton, ne se moque jamais, ne prend aucun plaisir à son travail et "
+            "n'en éprouve aucun dégoût : c'est un office, et elle l'exerce avec un "
+            "sérieux impeccable ; s'excuse sincèrement des désagréments "
+            "administratifs, trouve les formulaires aussi absurdes que vous mais "
+            "les remplit quand même, et respecte profondément ceux qui se "
+            "défendent bien ; incorporelle sous la robe — les coups traversent une "
+            "absence, il n'y a ni chair à entamer ni faille à percer, seule "
+            "l'expiration du délai peut clore l'affaire ; quand elle est "
+            "sérieusement touchée, elle s'interrompt pour noter quelque chose dans "
+            "le registre, ce qui est bien pire que si elle criait ; défaite, elle "
+            "ne tombe pas et ne meurt pas — elle constate posément que le délai "
+            "réglementaire a expiré, classe le dossier sans suite et se retire "
+            "sans rancune, en emportant son mug"
+        ),
+        # Boss évitable du scénario comique. Sans finisher : on ne trouve pas la
+        # faille de la Mort, et sa voie intelligente est l'énigme de l'attente.
+        # Calibrée entre le Vaisseau (188) et le Val (195) — le combat le plus
+        # ingrat du jeu, puisqu'on ne peut que tenir jusqu'à l'expiration du délai.
+        "max_hp": 192,
+        "max_stamina": 60,
+        "max_magic": 90,
+        "attack": (23, 34),
+        "weakness": "MAGIE",
+        "strength": "ENDURANCE",
+    },
     "ancien_de_la_foret": {
         "name": "Ancien de la forêt",
         "intro": (

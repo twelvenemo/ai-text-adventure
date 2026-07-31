@@ -44,7 +44,15 @@ from main import (
     pick_enemy,
     resolve_transition,
 )
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, SCENARIOS, intro_image_path
+from scenario import (
+    END_DEFEAT,
+    END_FLEE,
+    END_VICTORY,
+    SCENARIOS,
+    intro_image_path,
+    scenario_tone,
+    tone_directive,
+)
 from translations import (
     DEFAULT_LANG,
     INTENSITY_DISPLAY,
@@ -57,6 +65,7 @@ from translations import (
     localized_scene,
     scenario_title,
     t,
+    tone_label,
     translate_resource_note,
 )
 
@@ -89,6 +98,21 @@ def current_lang() -> str:
     menu qui s'applique."""
     lang = session.get("game_lang")
     return lang if lang in SUPPORTED_LANGS else menu_lang()
+
+
+def current_tone() -> str | None:
+    """Ton de narration de la partie en cours — propriété FIXE du scénario joué
+    (`scenario.TONES`, §1.14ter) : contrairement à la langue, le joueur ne le choisit pas,
+    il n'y a donc rien à figer en session. Hors partie, pas de ton."""
+    key = session.get("scenario_key")
+    return scenario_tone(key) if key in SCENARIOS else None
+
+
+def current_tone_directive() -> str:
+    """Consigne de registre à passer aux appels de narration (chaîne vide hors partie).
+    C'est le provider qui la place dans le prompt système (llm_providers._with_tone)."""
+    tone = current_tone()
+    return tone_directive(tone) if tone else ""
 
 
 def friendly_error_message(exc: Exception) -> str:
@@ -310,6 +334,7 @@ def menu():
             {
                 "key": key,
                 "title": scenario_title(key, lang),
+                "tone": tone_label(scenario_tone(key), lang),
                 "text": localized_scene(key, start_id, lang).get("text", ""),
                 "image": menu_image_url(key),
             }
@@ -415,12 +440,17 @@ def play_post():
     entries = [{"type": "action", "text": action_text}]
     scene_type = scene["type"]
     lang = current_lang()
+    tone_directive = current_tone_directive()
 
     if scene_type == "narrative":
         messages = [{"role": "user",
                      "content": build_narrative_turn(player, scene["text"], action_text, lang)}]
         try:
-            result = provider.get_narrative_response(messages, resolution=scene.get("resolution", "chance"))
+            result = provider.get_narrative_response(
+                messages,
+                resolution=scene.get("resolution", "chance"),
+                tone_directive=tone_directive,
+            )
         except Exception as exc:
             return error_response(exc)
 
@@ -444,7 +474,9 @@ def play_post():
         try:
             matched = provider.get_puzzle_classification(messages, trigger_ids)["matched_trigger"]
             summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
-            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary, lang)
+            narrative = get_safe_puzzle_narrative(
+                provider, scene, action_text, summary, lang, tone_directive
+            )
         except Exception as exc:
             # apply_puzzle_attempt a pu ajouter un objet avant que la narration échoue :
             # on le retire pour que la tentative rejouée reparte d'un état propre (le
@@ -467,7 +499,9 @@ def play_post():
     elif scene_type == "combat":
         enemy = session["enemy"]
         messages = session["messages"]
-        messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text, lang)})
+        messages.append(
+            {"role": "user", "content": build_combat_turn(player, enemy, action_text, lang)}
+        )
         finisher = enemy.get("finisher")
         try:
             classification = provider.get_action_classification(messages, finisher=finisher)
@@ -479,7 +513,9 @@ def play_post():
                     classification["action_category"], classification["intensity"],
                     classification["resource_type"], classification["roll_outcome"],
                 )
-            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
+            narrative_result = provider.get_action_narrative(
+                messages, classification, resolution, enemy, player, tone_directive
+            )
         except Exception as exc:
             messages.pop()
             return error_response(exc)

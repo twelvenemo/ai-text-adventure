@@ -26,6 +26,9 @@
         </div>
         {% endif %}
         <h2>{{ entry.title }}</h2>
+        {# Étiquette de ton : propriété fixe du scénario, pour que le joueur sache dans
+           quel registre il s'engage (solennel, comique...). Purement informative. #}
+        <p class="tone-tag">{{ entry.tone }}</p>
         <p class="narrative-text">{{ entry.text }}</p>
         <form class="action-form" method="post" action="{{ url_for('start', scenario_key=entry.key) }}">
             <button type="submit">{{ ui.menu_play }}</button>

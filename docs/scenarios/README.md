@@ -11,6 +11,12 @@ transitions, objets et embranchements.
 > **Depuis le jeu bilingue (2026-07-30)** : toute scène ajoutée ou refondue doit aussi
 > recevoir sa **traduction anglaise** dans `translations.py` — `python3 translations.py`
 > passe au rouge sinon (REGLES_JEU.md §1.14bis). Ces fiches, elles, restent en français.
+>
+> **Depuis les tons fixes (2026-07-31)** : chaque scénario déclare un `"tone"`
+> (REGLES_JEU.md §1.14ter) — `scenario.py` refuse de se charger si le ton est manquant
+> ou inconnu. Le ton doit tenir **dans les textes eux-mêmes** (scènes, `intro_override`,
+> personnalités du bestiaire) : la directive envoyée au LLM n'est qu'un renfort, et son
+> rendu dépend du modèle.
 
 | Scénario | Fichier | Scènes | Ennemi final |
 |---|---|---|---|
@@ -21,6 +27,7 @@ transitions, objets et embranchements.
 | Le Val des Écorchés | [le_val_des_ecorches.md](le_val_des_ecorches.md) | 18 | Panseuse des morts (boss évitable) |
 | La Ruse du Gobelin | [la_ruse_du_gobelin.md](la_ruse_du_gobelin.md) | 9 | Ancien de la forêt (boss évitable) |
 | Le Vaisseau Fantôme | [le_vaisseau_fantome.md](le_vaisseau_fantome.md) | 7 | Conscience de l'Horizon (boss évitable) |
+| Le Guichet des Âmes en Souffrance | [le_guichet_des_ames_en_souffrance.md](le_guichet_des_ames_en_souffrance.md) | 9 | la Mort de service (boss évitable) |
 
 Les règles générales du jeu (types de scène, formules, contrats LLM) restent dans
 `REGLES_JEU.md` — ces fichiers ne documentent que le **contenu** de chaque scénario.

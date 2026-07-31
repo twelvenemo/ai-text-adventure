@@ -24,7 +24,7 @@ import copy
 import sys
 
 from bestiaire import BESTIARY
-from scenario import ITEMS, SCENARIOS
+from scenario import ITEMS, SCENARIOS, TONES
 
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = ("en", "fr")
@@ -172,6 +172,28 @@ def item_name(item_id: str, lang: str) -> str:
     if lang == "en":
         return ITEMS_EN.get(item_id) or ITEMS.get(item_id, item_id)
     return ITEMS.get(item_id, item_id)
+
+
+# ─── Tons de narration ────────────────────────────────────────────────────────
+# Seuls les LIBELLÉS sont traduits : ils s'affichent en étiquette sur les cartes du
+# menu. Les directives de registre (scenario.TONES[...]["directive"]) restent en
+# français, comme les prompts système — elles ne sont jamais montrées au joueur.
+
+TONES_EN = {
+    "solennel": "Solemn",
+    "aventureux": "Adventurous",
+    "horrifique": "Horror",
+    "macabre": "Macabre",
+    "clinique": "Clinical",
+    "comique": "Comic",
+}
+
+
+def tone_label(tone: str, lang: str) -> str:
+    """Libellé affichable du ton d'un scénario, dans la langue du menu."""
+    if lang == "en":
+        return TONES_EN.get(tone) or TONES.get(tone, {}).get("label", tone)
+    return TONES.get(tone, {}).get("label", tone)
 
 
 # ─── Bestiaire ────────────────────────────────────────────────────────────────
@@ -522,6 +544,78 @@ BESTIARY_EN = {
             "fights without fury, like a system executing a protocol rather than a "
             "will; grows more erratic and pressing when seriously wounded, like a "
             "signal breaking up"
+        ),
+    },
+    # ── Le Guichet des Âmes en Souffrance (ton comique) ──────────────────────
+    "troll_du_peage": {
+        "name": "Tollgate troll",
+        "intro": (
+            "The tollkeeper unfolds himself from his booth: two metres of granite "
+            "veined with moss, a regulation apron reaching to his knees, and a "
+            "club propped against the wall — within reach, but stowed the way the "
+            "rules require. He consults the pocket watch hanging round his neck, "
+            "sighs like a landslide, and stamps something on the timesheet clipped "
+            "to his belt."
+        ),
+        "personality": (
+            "conscientious and exhausted — a troll who applies the tollgate "
+            "regulations to the letter because they are the regulations, without a "
+            "shred of personal malice; speaks slowly, in complete administrative "
+            "sentences, all but apologises as he strikes and announces each blow "
+            "like a procedure (\"FORMAL NOTICE. WARNING. ENFORCED COLLECTION\"); "
+            "forever one word away from mentioning his collective agreement, the "
+            "overtime he is owed and the lunch break he has been waiting on for "
+            "twelve hundred years; between exchanges he glances at his pocket "
+            "watch and his timesheet, which he holds dearer than his club; when "
+            "seriously wounded he does not fly into a rage — he complains that "
+            "none of this appears in his job description"
+        ),
+        "finisher": {
+            "description": (
+                "point out to the troll that his break is due, or invoke his "
+                "collective agreement, his hours, his overtime — signal in any way "
+                "that he is off duty; showing him the time on his own watch counts "
+                "too. Striking the watch or the timesheet does not count: the "
+                "point is to invoke the rule, not to destroy the object"
+            ),
+            "victory_hint": (
+                "The troll goes still, consults his pocket watch, then his "
+                "timesheet, then the watch again. An immense and very slow "
+                "calculation takes place behind his granite brow. Then he sets his "
+                "club down at precisely the regulation angle, stamps his sheet, "
+                "announces \"BREAK\" with the solemnity of an oath, and sits down "
+                "on a rock to unwrap a packed lunch twelve centuries in the "
+                "waiting. The way is clear: he is off duty, and nothing in this "
+                "world will put him back behind that gate before his break is "
+                "over."
+            ),
+        },
+    },
+    "la_mort_de_service": {
+        "name": "Death on duty",
+        "intro": (
+            "Behind window 14 the figure rises, and it is very tall. The black "
+            "robe does not stir in the draught; beneath the hood, two points of "
+            "blue light consider you with polite attention. The scythe leans "
+            "against the filing cabinet, beside a chipped mug reading EMPLOYEE OF "
+            "THE MONTH. SOMETHING FOR YOU?, asks a voice that does not trouble the "
+            "air on its way to you."
+        ),
+        "personality": (
+            "courteous and inexorable — speaks in small capitals, in a deep voice "
+            "that seems to arrive directly inside your skull; never raises that "
+            "voice, never mocks, takes no pleasure in the work and feels no "
+            "distaste for it: it is an office, and it is discharged impeccably; "
+            "apologises sincerely for the administrative inconvenience, finds the "
+            "forms every bit as absurd as you do and fills them in regardless, and "
+            "deeply respects those who defend themselves well; incorporeal beneath "
+            "the robe — blows pass through an absence, there is no flesh to open "
+            "and no flaw to find, only the expiry of the deadline can close the "
+            "matter; when seriously struck, pauses to note something in the "
+            "register, which is far worse than any cry; defeated, does not fall "
+            "and does not die — observes evenly that the statutory deadline has "
+            "expired, files the case with no further action and withdraws without "
+            "resentment, taking the mug along"
         ),
     },
     "ancien_de_la_foret": {
@@ -1979,6 +2073,204 @@ SCENARIOS_EN = {
             },
         },
     },
+    "le_guichet_des_ames_en_souffrance": {
+        "title": "The Window for Souls in Arrears",
+        "scenes": {
+            "intro": {
+                "text": (
+                    "The letter arrived on a Tuesday, on official paper, with two "
+                    "stamps and your name misspelled: the Bureau for the Census of "
+                    "the Living and Assimilated of Mirefield regrets to inform you "
+                    "of your death, which occurred three weeks ago. Your assets "
+                    "are frozen, your house is being reallocated, and condolences "
+                    "have been extended to you as a matter of course. A boxed note "
+                    "specifies that any appeal must be lodged in person, window 14, "
+                    "within a period that began running on the day of posting. You "
+                    "left that same morning. The road to Mirefield comes down "
+                    "between the hills, and for the last three leagues it has been "
+                    "crowded with people who are not moving."
+                ),
+            },
+            "route_de_fangecourt": {
+                "text": (
+                    "This is not a queue, it is an institution. The line stretches "
+                    "all the way to the city gates, with its hawkers, its children "
+                    "born in it, and the three inns built along its length for "
+                    "those who are standing in it. An old man explains proudly "
+                    "that he has never given up his place since his father died, "
+                    "his father having held the spot before him. Window 14 closes "
+                    "today, your deadline is running, and you will need to find a "
+                    "way forward that the line has not already anticipated."
+                ),
+            },
+            "peage": {
+                "intro_override": (
+                    "You reach the gates, and the gates have a toll. The keeper "
+                    "unfolds himself from his booth — two metres of granite in a "
+                    "regulation apron — and consults the entry register with great "
+                    "application. \"PEDESTRIAN ENTRY: FOUR PENCE. DECEASED ENTRY: "
+                    "FREE, BUT EXIT PROHIBITED.\" You explain that this is "
+                    "precisely the error. He nods with genuine compassion, glances "
+                    "at the pocket watch hanging round his neck, then at the "
+                    "timesheet clipped to his belt, and takes up his club with "
+                    "regret: \"THEN IT IS PROCEDURE 12. I AM SORRY. IT IS NOT ME, "
+                    "IT IS THE REGULATIONS.\""
+                ),
+            },
+            "peage_embuscade": {
+                "intro_override": (
+                    "You try to skirt the line by a goat track — as, apparently, "
+                    "has everyone else for the past four centuries, since a "
+                    "regulation sign is waiting for you round the rock. The "
+                    "tollkeeper is sitting beneath it, his pocket watch open in "
+                    "one hand, his timesheet in the other, with the air of someone "
+                    "who has been timing how long you would take. \"CIRCUMVENTION "
+                    "OF A TOLL POST, ARTICLE 9.\" He rises, dusting off his apron. "
+                    "\"I SHALL HAVE TO ISSUE A PENALTY. WITH THE CLUB, "
+                    "UNFORTUNATELY: THE RECEIPT BOOKS HAVE BEEN OUT OF STOCK SINCE "
+                    "AUTUMN.\""
+                ),
+            },
+            "couloir_des_guichets": {
+                "text": (
+                    "The Bureau for the Census of the Living and Assimilated "
+                    "occupies a building designed by someone who loved corridors. "
+                    "You are handed a ticket, number 4,812, and directed to the "
+                    "benches. There are people on the benches. There are, in fact, "
+                    "a great many people, and some of that number have not stood "
+                    "up in a very long time: shapes seated, slumped against the "
+                    "wall, still holding their tickets in fingers that no longer "
+                    "have anything to hold them with. Above the counter, a "
+                    "hand-painted sign announces ESTIMATED WAITING TIME: FORTY "
+                    "YEARS and, beneath it, in smaller letters: THANK YOU FOR YOUR "
+                    "PATIENCE. Windows 1 to 13 are closed. Window 14, right at the "
+                    "end, is not."
+                ),
+            },
+            "guichet_de_la_mort": {
+                "text": (
+                    "At window 14 the figure is very tall, very black, and its "
+                    "robe does not stir in the draught. A scythe leans against the "
+                    "filing cabinet, beside a chipped mug reading EMPLOYEE OF THE "
+                    "MONTH. It reads your file with polite attention. \"A "
+                    "CLERICAL ERROR,\" it says at last. \"YOU ARE ALIVE. I AM "
+                    "SINCERELY SORRY: THE PEN SLIPPED, IT HAPPENS.\" It sets the "
+                    "file down. \"I CAN PUT IT RIGHT. BUT THE REGULATIONS REQUIRE "
+                    "PROOF THAT YOU HAVE TRULY LIVED TODAY, AND I AM BOUND BY THE "
+                    "REGULATIONS AS YOU ARE BOUND BY THE LINE.\" The two points of "
+                    "blue light rise towards you. \"LISTEN. IT CARRIES NO BLADE, "
+                    "AND YET IT EMPTIED THESE BENCHES BEFORE I DID. IT APPEARS IN "
+                    "NO REGISTER, AND IT IS WHAT FILLS THEM. NO ONE DIES OF IT, SO "
+                    "THEY SAY — AND YET EVERY ONE OF YOU HAS DIED OF IT A LITTLE. "
+                    "YOU HAVE JUST SPENT THE DAY IN ITS COMPANY. WHAT IS IT?\" A "
+                    "pause. \"YOU HAVE THREE ANSWERS. IT IS THE FORM THAT REQUIRES "
+                    "IT, NOT ME.\""
+                ),
+                "solution_words": ["wait", "queue", "line", "patien"],
+                "riddle_master": (
+                    "Death on duty, clerk at window 14 of the Bureau for the "
+                    "Census of the Living and Assimilated. Speaks in small "
+                    "capitals, in a deep voice that does not trouble the air on "
+                    "its way over. Courteous, never mocking, sincerely sorry about "
+                    "the administrative inconvenience; finds this form every bit "
+                    "as absurd as you do and fills it in regardless, because it is "
+                    "the office. Takes every answer seriously, even a wrong one, "
+                    "and comments on it like a conscientious civil servant who "
+                    "would have liked to be able to accept it."
+                ),
+                "no_match_hint": (
+                    "The answer will not do. Death notes something in the margin "
+                    "of the file, unhurried, and lays the pen down straight beside "
+                    "the blotter."
+                ),
+                "failure_hint": (
+                    "That was the third and final answer. Death closes the file "
+                    "with infinite care, sets the mug out of harm's way, and takes "
+                    "up the scythe leaning against the filing cabinet — unhurried, "
+                    "without anger, the way one reaches for a tool one would "
+                    "rather not have needed today."
+                ),
+                "triggers": {
+                    "bonne_reponse": {
+                        "match": (
+                            "answering the riddle: the wait, waiting, the queue, "
+                            "the line, standing in line, the time spent waiting "
+                            "one's turn, time lost waiting. The answer must name "
+                            "the ACT OF WAITING or the queue itself — neighbouring "
+                            "but distinct notions such as boredom, time in "
+                            "general, old age, paperwork, bureaucracy or "
+                            "administration do NOT qualify"
+                        ),
+                        "outcome_hint": (
+                            "That is the right answer: the wait — the one in the "
+                            "line three leagues long, the one on the benches where "
+                            "people still hold their tickets, the one the troll "
+                            "has endured for twelve hundred years waiting on his "
+                            "break, the one the player has just lived through all "
+                            "day. Death dips the pen and corrects the register."
+                        ),
+                    },
+                    "defier": {
+                        "match": (
+                            "attacking Death, refusing to answer the test, or "
+                            "trying to correct the register oneself by seizing the "
+                            "file or the pen"
+                        ),
+                        "outcome_hint": (
+                            "The player refuses the procedure: Death sets the mug "
+                            "out of reach, lifts the scythe from against the "
+                            "filing cabinet, and takes guard without the least "
+                            "anger — there is paperwork for this eventuality too."
+                        ),
+                    },
+                },
+            },
+            "mort_combat": {
+                "intro_override": (
+                    "Death comes round window 14, and window 14 suddenly looks "
+                    "very small. \"FOR YOUR INFORMATION,\" it says, raising the "
+                    "scythe, \"THIS IS AN ADVERSARIAL PROCEDURE, NOT A PENALTY. "
+                    "YOU HAVE THE RIGHT TO DEFEND YOURSELF UNTIL THE DEADLINE "
+                    "EXPIRES.\" The two blue points incline politely. \"I WISH YOU "
+                    "WELL OF IT, SINCERELY.\" Beneath the robe that still does not "
+                    "stir in the draught there is nothing to open, no flaw to aim "
+                    "for: only time can close this matter."
+                ),
+            },
+            "epilogue_sagesse": {
+                "text": (
+                    "\"THE WAIT,\" Death confirms. \"THAT IS THE ANSWER.\" The pen "
+                    "scratches, a stamp comes down, and somewhere in the building "
+                    "a register gives you back your name. It hands you the "
+                    "countersigned B-12 form and looks at you a moment longer than "
+                    "necessary. \"I TAKE EVERYONE ONCE,\" it says, without any "
+                    "menace. \"IT IS MY WORK, AND I DO IT WELL. BUT THOSE ON THE "
+                    "BENCHES — I DID NOT TAKE THEM: THEY GAVE THEMSELVES AWAY IN "
+                    "SMALL INSTALMENTS, ONE AFTERNOON AT A TIME, WAITING FOR THEIR "
+                    "LIVES TO BEGIN.\" It lays the pen down straight beside the "
+                    "blotter. \"YOU HAVE A GREAT MANY DAYS LEFT. DO NOT HAND THEM "
+                    "TO ME IN ADVANCE.\" Outside, the line has not moved a single "
+                    "step; you have."
+                ),
+            },
+            "epilogue_combat": {
+                "text": (
+                    "Somewhere above you an administrative clock strikes, and "
+                    "Death stops dead in the middle of a stroke. It lowers the "
+                    "scythe, consults the file, then the clock, with the air of "
+                    "someone checking a sum. \"DEADLINE EXPIRED. THE MATTER IS "
+                    "FILED WITH NO FURTHER ACTION.\" It stamps the B-12 form and "
+                    "hands it over without the slightest resentment; then it "
+                    "stows the scythe against the filing cabinet and retrieves its "
+                    "mug. \"YOU DEFENDED YOURSELF WELL. IT IS NOTED ON THE "
+                    "FILE.\" Walking back past the benches, you notice the small "
+                    "rectangle of card slipped between the pages of your form: a "
+                    "summons, window 14, in forty years. The service, at least, is "
+                    "punctual."
+                ),
+            },
+        },
+    },
 }
 
 
@@ -2082,6 +2374,9 @@ def missing_translations() -> list:
     for item_id in ITEMS:
         if item_id not in ITEMS_EN:
             missing.append(f"objet {item_id}")
+    for tone in TONES:
+        if tone not in TONES_EN:
+            missing.append(f"ton {tone} : libellé anglais")
     return missing
 
 

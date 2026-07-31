@@ -17,7 +17,18 @@ from dotenv import load_dotenv
 from bestiaire import BESTIARY, make_enemy
 from combat import resolve_action, resolve_finisher
 from llm_providers import get_provider
-from scenario import END_DEFEAT, END_FLEE, END_VICTORY, ENIGME_ECHEC_FINAL, ITEMS, SCENARIOS
+import scenario  # accès au registre TONES ; ATTENTION : plusieurs fonctions ont une
+# variable locale `scenario` (le dict du scénario) qui masque ce module — d'où l'import
+# nommé de scenario_tone ci-dessous, utilisable partout.
+from scenario import (
+    END_DEFEAT,
+    END_FLEE,
+    END_VICTORY,
+    ENIGME_ECHEC_FINAL,
+    ITEMS,
+    SCENARIOS,
+    scenario_tone,
+)
 
 load_dotenv()
 
@@ -284,7 +295,14 @@ def build_fallback_puzzle_narrative(summary: dict, lang: str = "fr") -> str:
     return " ".join(parts)
 
 
-def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: dict, lang: str = "fr") -> str:
+def get_safe_puzzle_narrative(
+    provider,
+    scene: dict,
+    action_text: str,
+    summary: dict,
+    lang: str = "fr",
+    tone_directive: str = "",
+) -> str:
     """Appel de narration d'énigme avec garde anti-fuite déterministe (solution_words,
     voir scenario.py) : sur une tentative RATÉE, si la narration contient un mot de la
     solution, on relance l'appel (2 fois max) puis on se replie sur une narration sobre.
@@ -294,15 +312,17 @@ def get_safe_puzzle_narrative(provider, scene: dict, action_text: str, summary: 
     ~2 fuites sur 10 tirages Groq avant la garde). La scène reçue est déjà localisée :
     ses solution_words sont donc ceux de la langue jouée. Laisse remonter les exceptions
     du provider (gérées par l'appelant, console comme web)."""
-    messages = [{"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary, lang)}]
-    narrative = provider.get_puzzle_narrative(messages)["narrative"]
+    messages = [
+        {"role": "user", "content": build_puzzle_narrative_turn(scene, action_text, summary, lang)}
+    ]
+    narrative = provider.get_puzzle_narrative(messages, tone_directive)["narrative"]
     taboo = scene.get("solution_words") or []
     if summary["status"] == "success" or not taboo:
         return narrative
     for _ in range(2):
         if not any(word in narrative.lower() for word in taboo):
             return narrative
-        narrative = provider.get_puzzle_narrative(messages)["narrative"]
+        narrative = provider.get_puzzle_narrative(messages, tone_directive)["narrative"]
     if any(word in narrative.lower() for word in taboo):
         return build_fallback_puzzle_narrative(summary, lang)
     return narrative
@@ -365,7 +385,7 @@ def print_combat_result(player: dict, enemy: dict, result: dict, resolution: dic
     print("---------------------\n")
 
 
-def run_combat_scene(provider, player: dict, scene: dict) -> str:
+def run_combat_scene(provider, player: dict, scene: dict, tone: str | None = None) -> str:
     """Boucle de combat jusqu'à victoire/défaite/fuite. Renvoie l'issue brute
     ('victory', 'defeat', 'flee' ou 'quit') — c'est le graphe de scenario (§run_scenario)
     qui décide ce que cette issue signifie pour la suite."""
@@ -383,7 +403,9 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
         if not action_text:
             continue
 
-        messages.append({"role": "user", "content": build_combat_turn(player, enemy, action_text)})
+        messages.append(
+            {"role": "user", "content": build_combat_turn(player, enemy, action_text)}
+        )
         finisher = enemy.get("finisher")
 
         try:
@@ -406,7 +428,10 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
             )
 
         try:
-            narrative_result = provider.get_action_narrative(messages, classification, resolution, enemy, player)
+            narrative_result = provider.get_action_narrative(
+                messages, classification, resolution, enemy, player,
+                scenario.tone_directive(tone) if tone else "",
+            )
             narrative = narrative_result["narrative"]
         except Exception as exc:
             print(f"[ERREUR narration] {exc}")
@@ -428,7 +453,7 @@ def run_combat_scene(provider, player: dict, scene: dict) -> str:
             return "flee"
 
 
-def run_narrative_scene(provider, player: dict, scene: dict) -> str:
+def run_narrative_scene(provider, player: dict, scene: dict, tone: str | None = None) -> str:
     """Résout une tentative unique face à une situation hors combat. Renvoie
     'REUSSITE'/'PARTIEL'/'ECHEC' (l'issue narrative brute), 'defeat' si la pénalité fait
     tomber les PV à 0, ou 'quit'."""
@@ -437,9 +462,15 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
     if action_text.lower() in ("quit", "exit"):
         return "quit"
 
-    messages = [{"role": "user", "content": build_narrative_turn(player, scene["text"], action_text)}]
+    messages = [
+        {"role": "user", "content": build_narrative_turn(player, scene["text"], action_text)}
+    ]
     try:
-        result = provider.get_narrative_response(messages, resolution=scene.get("resolution", "chance"))
+        result = provider.get_narrative_response(
+            messages,
+            resolution=scene.get("resolution", "chance"),
+            tone_directive=scenario.tone_directive(tone) if tone else "",
+        )
     except Exception as exc:
         print(f"[ERREUR] {exc}")
         return "ECHEC"
@@ -459,7 +490,7 @@ def run_narrative_scene(provider, player: dict, scene: dict) -> str:
     return "defeat" if player["hp"] <= 0 else outcome
 
 
-def run_enigme_scene(provider, player: dict, scene: dict) -> str:
+def run_enigme_scene(provider, player: dict, scene: dict, tone: str | None = None) -> str:
     """Énigme déterministe : boucle jusqu'à ce que l'action du joueur matche un
     déclencheur dont les conditions d'inventaire sont remplies — ou, si la scène limite
     les essais (max_attempts), jusqu'à épuisement (issue ENIGME_ECHEC_FINAL). Le LLM ne
@@ -488,7 +519,10 @@ def run_enigme_scene(provider, player: dict, scene: dict) -> str:
         summary, attempts = apply_puzzle_attempt(player, scene, matched, attempts)
 
         try:
-            narrative = get_safe_puzzle_narrative(provider, scene, action_text, summary)
+            narrative = get_safe_puzzle_narrative(
+                provider, scene, action_text, summary,
+                tone_directive=scenario.tone_directive(tone) if tone else "",
+            )
         except Exception:
             narrative = "[Narration indisponible pour ce tour.]"
 
@@ -532,6 +566,7 @@ def run_scenario(provider, scenario_key: str) -> None:
     scenario = SCENARIOS[scenario_key]
     scenes = scenario["scenes"]
     current_id = scenario["start"]
+    tone = scenario_tone(scenario_key)  # ton fixe du scénario, injecté à chaque narration
 
     print(f"=== AI TEXT ADVENTURE - {scenario.get('title') or scenario_key} ===")
     print(f"PV Joueur : {player['hp']}/{player['max_hp']}\n")
@@ -541,11 +576,11 @@ def run_scenario(provider, scenario_key: str) -> None:
         print(f"--- Scène: {current_id} ({scene['type']}) ---")
 
         if scene["type"] == "combat":
-            outcome = run_combat_scene(provider, player, scene)
+            outcome = run_combat_scene(provider, player, scene, tone)
         elif scene["type"] == "narrative":
-            outcome = run_narrative_scene(provider, player, scene)
+            outcome = run_narrative_scene(provider, player, scene, tone)
         elif scene["type"] == "enigme":
-            outcome = run_enigme_scene(provider, player, scene)
+            outcome = run_enigme_scene(provider, player, scene, tone)
         elif scene["type"] == "rest":
             outcome = run_rest_scene(player, scene)
         elif scene["type"] == "narration":

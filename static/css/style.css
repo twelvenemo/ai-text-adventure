@@ -541,6 +541,21 @@ button.secondary:hover:not(:disabled) {
     color: rgba(145, 140, 171, 0.65);
 }
 
+/* Étiquette de ton sur la carte d'un scénario (ton fixe, §1.14ter) : un sceau discret
+   sous le titre, dans le registre du thème grimoire — jamais plus voyant que le titre. */
+.tone-tag {
+    display: inline-block;
+    margin: -4px 0 10px;
+    padding: 2px 10px;
+    border: 1px solid rgba(212, 175, 111, 0.3);
+    border-radius: 2px;
+    background: rgba(101, 78, 190, 0.12);
+    color: rgba(212, 175, 111, 0.8);
+    font-variant: small-caps;
+    letter-spacing: 0.2em;
+    font-size: 0.7em;
+}
+
 footer {
     text-align: center;
     color: rgba(145, 140, 171, 0.55);

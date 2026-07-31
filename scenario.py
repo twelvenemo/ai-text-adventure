@@ -111,6 +111,93 @@ ITEMS = {
 }
 
 
+# Tons de narration (2026-07-31, REGLES_JEU.md §1.14ter) : chaque scénario porte un ton FIXE, écrit avec lui —
+# le joueur ne le choisit pas. La "directive" est injectée telle quelle dans les messages
+# des appels de NARRATION (main.narration_tone_directive), jamais dans la classification
+# ni dans la mécanique : le ton change le registre d'écriture, jamais les faits, les
+# dégâts ni les issues. Les directives restent rédigées en français (langue de travail
+# des prompts, comme les prompts système) et valent donc pour les deux langues jouées ;
+# seuls les "label" sont traduits (translations.TONES_EN), car eux s'affichent au menu.
+TONES = {
+    "solennel": {
+        "label": "Solennel",
+        "directive": (
+            "Registre GRAVE et ample. Phrases longues et posées, vocabulaire soutenu, "
+            "images tirées de la pierre, du temps, du serment et du devoir. Les êtres "
+            "que rencontre le joueur gardent leur dignité, même hostiles, même vaincus : "
+            "aucun n'est ridicule. La retenue vaut mieux que l'emphase — pas "
+            "d'exclamations, pas de familiarité, pas de clins d'œil au lecteur."
+        ),
+    },
+    "aventureux": {
+        "label": "Aventureux",
+        "directive": (
+            "Registre d'AVENTURE classique, celui des vieux récits de donjons. Rythme "
+            "vif, phrases nerveuses, plaisir de l'exploration et du danger ; le monde "
+            "est vaste et vaut la peine d'être fouillé. Ton franc et chaleureux, sans "
+            "cynisme ni gore complaisant : les coups font mal, les découvertes "
+            "réjouissent. Jamais comique, mais jamais funèbre non plus."
+        ),
+    },
+    "horrifique": {
+        "label": "Horrifique",
+        "directive": (
+            "Registre d'HORREUR par la suggestion. La peur naît de ce qu'on ne voit "
+            "pas : un détail qui cloche, un bruit qui s'arrête, une présence devinée. "
+            "Sensoriel et concret (froid, odeur, souffle), phrases qui se resserrent "
+            "quand la tension monte. Montrer moins que le lecteur n'imagine — jamais "
+            "de description gratuitement sanglante, jamais de monstre expliqué."
+        ),
+    },
+    "macabre": {
+        "label": "Macabre",
+        "directive": (
+            "Registre MACABRE et charnel, sans détour : la mort est décrite pour ce "
+            "qu'elle fait aux corps, crûment, dans une langue sèche et précise. Mais "
+            "les morts sont traités avec gravité, jamais comme un décor amusant : "
+            "l'horreur vient de ce qu'on leur a fait, pas d'une surenchère. Pas de "
+            "sarcasme, pas de complaisance — le constat suffit."
+        ),
+    },
+    "clinique": {
+        "label": "Clinique",
+        "directive": (
+            "Registre FROID et technique, celui d'un rapport de bord. Phrases courtes, "
+            "vocabulaire précis et mesuré (pression, relevé, avarie, silence), émotions "
+            "notées comme des faits plutôt que commentées. Le vide et le silence "
+            "pèsent plus que les mots. Aucune envolée lyrique, aucune familiarité — "
+            "l'effroi naît de la neutralité même du constat."
+        ),
+    },
+    "comique": {
+        "label": "Comique",
+        "directive": (
+            "Registre COMIQUE à la Terry Pratchett. Le rire naît du SÉRIEUX des "
+            "personnages : chacun poursuit sa logique interne avec un aplomb absolu, "
+            "et c'est le monde qui la rend absurde. Comparaisons inattendues et très "
+            "concrètes, bureaucratie appliquée aux choses cosmiques, digressions "
+            "brèves. On se moque des situations et des institutions, JAMAIS des gens : "
+            "les personnages restent dignes et attachants même ridicules. Le danger "
+            "reste réel — un coup fait mal même quand la phrase fait sourire ; ne "
+            "désamorce jamais une menace par une blague."
+        ),
+    },
+}
+
+# Ton appliqué quand un scénario n'en déclare pas (aucun aujourd'hui — garde-fou).
+DEFAULT_TONE = "solennel"
+
+
+def scenario_tone(scenario_key: str) -> str:
+    """Ton de narration d'un scénario (id d'entrée de TONES)."""
+    return SCENARIOS.get(scenario_key, {}).get("tone", DEFAULT_TONE)
+
+
+def tone_directive(tone: str) -> str:
+    """Consigne de registre à injecter dans un message de narration (texte brut)."""
+    return TONES.get(tone, TONES[DEFAULT_TONE])["directive"]
+
+
 def intro_image_path(scenario_key: str) -> str:
     """Chemin (relatif à static/images/) de la vignette épique HD d'un scénario sur
     la page de choix — la seule image du jeu (direction 2026-07-27). Convention :
@@ -123,6 +210,7 @@ def intro_image_path(scenario_key: str) -> str:
 SCENARIOS = {
     "les_cavernes_oubliees": {
         "title": "Les Cavernes Oubliées",
+        "tone": "aventureux",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -479,6 +567,7 @@ SCENARIOS = {
     },
     "lantre_du_golem": {
         "title": "L'Antre du Golem",
+        "tone": "solennel",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -677,6 +766,7 @@ SCENARIOS = {
     },
     "lembuscade_du_pont": {
         "title": "L'Embuscade du Pont",
+        "tone": "solennel",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -814,6 +904,7 @@ SCENARIOS = {
         # blessure. Énigme finale : LA PEUR — l'indice est semé dans tout le décor
         # (portes griffées de l'intérieur, journal du refuge, visages figés de la nef).
         "title": "Les Brumes de Morteroche",
+        "tone": "horrifique",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1191,6 +1282,7 @@ SCENARIOS = {
         # l'indice sature le décor (terre rouge qui boit encore, ruisseau qui coule
         # rouge, sol de l'hôpital gorgé et jamais séché).
         "title": "Le Val des Écorchés",
+        "tone": "macabre",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1565,6 +1657,7 @@ SCENARIOS = {
         # potager, piste forestière, aller-retour du gobelin), et l'énoncé même
         # de l'épreuve le lui rappelle (« toi-même, tu m'as suivie jusqu'ici »).
         "title": "La Ruse du Gobelin",
+        "tone": "aventureux",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1774,6 +1867,7 @@ SCENARIOS = {
         # un vaisseau-épave à la dérive, une énigme finale sur LE VIDE — l'indice est
         # semé dans le décor (brèche qui siffle, silence total, hublot sur les étoiles).
         "title": "Le Vaisseau Fantôme",
+        "tone": "clinique",
         "start": "intro",
         "scenes": {
             "intro": {
@@ -1932,4 +2026,289 @@ SCENARIOS = {
             },
         },
     },
+    "le_guichet_des_ames_en_souffrance": {
+        # Premier scénario du ton COMIQUE (§1.14ter), sur le modèle du pont :
+        # 9 scènes, un combat intermédiaire, une épreuve à 3 essais, un boss
+        # évitable, deux épilogues. L'énigme finale porte sur L'ATTENTE —
+        # l'indice est dans tout le décor : la file qui commence à trois lieues
+        # de la ville, les bancs où des squelettes tiennent encore leur ticket,
+        # le panneau du temps d'attente estimé, le troll qui attend sa pause
+        # depuis mille deux cents ans, et l'énoncé même de l'épreuve (« VOUS
+        # VENEZ DE PASSER LA JOURNÉE EN SA COMPAGNIE »).
+        # Règle de ton : le comique naît du SÉRIEUX des personnages — le troll
+        # et la Mort font leur travail avec une dignité absolue, et c'est
+        # l'administration qui est absurde, jamais eux.
+        "title": "Le Guichet des Âmes en Souffrance",
+        "tone": "comique",
+        "start": "intro",
+        "scenes": {
+            "intro": {
+                "type": "narration",
+                # Premier indice de l'énigme : le délai, l'ancienneté de la
+                # lettre, et le fait que tout le monde ici attend.
+                "text": (
+                    "La lettre est arrivée un mardi, sur papier officiel, avec "
+                    "deux tampons et une faute d'orthographe à votre nom : le "
+                    "Bureau du Recensement des Vivants et Assimilés de Fangecourt "
+                    "a le regret de vous informer de votre décès, survenu il y a "
+                    "trois semaines. Vos biens sont gelés, votre maison en cours "
+                    "de réattribution, et vos condoléances vous ont été adressées "
+                    "d'office. Un encadré précise que toute contestation doit "
+                    "être déposée en personne, guichet 14, dans un délai qui a "
+                    "commencé à courir le jour de l'envoi. Vous êtes parti le "
+                    "matin même. La route de Fangecourt descend entre les "
+                    "collines, et depuis trois lieues déjà, elle est encombrée de "
+                    "gens qui ne bougent pas."
+                ),
+                "transitions": {"continue": "route_de_fangecourt"},
+            },
+            "route_de_fangecourt": {
+                "type": "narrative",
+                # Deuxième indice : la file elle-même, et ce qu'elle coûte.
+                "text": (
+                    "Ce n'est pas un embouteillage, c'est une institution. La file "
+                    "s'étire jusqu'aux portes de la ville, avec ses marchands "
+                    "ambulants, ses enfants nés dedans et ses trois auberges "
+                    "bâties le long de la queue pour ceux qui font la queue. Un "
+                    "vieillard vous explique avec fierté qu'il n'a jamais quitté "
+                    "sa place depuis la mort de son père, lequel tenait le rang "
+                    "avant lui. Le guichet 14 ferme dans la journée, votre délai "
+                    "court, et il va falloir trouver une manière d'avancer que la "
+                    "file n'ait pas déjà prévue."
+                ),
+                "resolution": "jugement",
+                "reward": {"resource": "stamina", "amount": 15},
+                "penalty": {"amount": 10},
+                "transitions": {
+                    "REUSSITE": "peage",
+                    "PARTIEL": "peage",
+                    "ECHEC": "peage_embuscade",
+                },
+            },
+            "peage": {
+                "type": "combat",
+                "enemy_key": "troll_du_peage",
+                # L'override porte le tell du finisher (montre, fiche de
+                # pointage, convention collective) — règle §1.7bis.
+                "intro_override": (
+                    "Vous parvenez aux portes, et les portes ont un péage. Le "
+                    "préposé se déplie de sa guérite — deux mètres de granit en "
+                    "tablier réglementaire — et consulte le registre des entrées "
+                    "avec application. « TARIF ENTRÉE PIÉTON : QUATRE SOUS. TARIF "
+                    "ENTRÉE DÉFUNT : GRATUIT, MAIS SORTIE INTERDITE. » Vous "
+                    "expliquez que justement, c'est une erreur. Il hoche la tête "
+                    "avec une compassion sincère, jette un œil à la montre à "
+                    "gousset pendue à son cou, puis à la fiche de pointage "
+                    "accrochée à sa ceinture, et empoigne sa massue à regret : "
+                    "« ALORS C'EST LA PROCÉDURE 12. JE SUIS DÉSOLÉ. CE N'EST PAS "
+                    "MOI, C'EST LE RÈGLEMENT. »"
+                ),
+                "transitions": {"victory": "couloir_des_guichets", "flee": END_FLEE},
+            },
+            "peage_embuscade": {
+                "type": "combat",
+                "enemy_key": "troll_du_peage",
+                # Même ennemi, arrivée par le mauvais côté : l'override porte
+                # aussi le tell du finisher (§1.7bis).
+                "intro_override": (
+                    "Vous tentez de contourner la file par un sentier de "
+                    "chèvres — comme, apparemment, tout le monde depuis quatre "
+                    "siècles, puisqu'un panneau réglementaire vous y attend au "
+                    "détour du rocher. Le préposé au péage est assis dessous, sa "
+                    "montre à gousset ouverte dans une main, sa fiche de pointage "
+                    "dans l'autre, avec l'air de quelqu'un qui a compté combien de "
+                    "temps vous alliez mettre. « CONTOURNEMENT DE POSTE DE PÉAGE, "
+                    "ARTICLE 9. » Il se lève en époussetant son tablier. « JE VAIS "
+                    "DEVOIR VERBALISER. AVEC LA MASSUE, MALHEUREUSEMENT : LE "
+                    "CARNET À SOUCHES EST EN RUPTURE DEPUIS L'AUTOMNE. »"
+                ),
+                "transitions": {"victory": "couloir_des_guichets", "flee": END_FLEE},
+            },
+            "couloir_des_guichets": {
+                "type": "narration",
+                # Troisième indice, le plus dense : les bancs, les tickets, le
+                # panneau du temps d'attente. Tout dit l'attente sans la nommer
+                # comme réponse.
+                "text": (
+                    "Le Bureau du Recensement des Vivants et Assimilés occupe un "
+                    "bâtiment conçu par quelqu'un qui aimait les couloirs. On vous "
+                    "remet un ticket, le numéro 4 812, et l'on vous indique les "
+                    "bancs. Sur les bancs, il y a du monde. Il y a même beaucoup "
+                    "de monde, et une partie de ce monde ne s'est pas levée depuis "
+                    "très longtemps : des silhouettes assises, tassées contre le "
+                    "mur, tenant encore leur ticket entre des doigts qui n'ont "
+                    "plus de quoi le tenir. Au-dessus du comptoir, un panneau "
+                    "peint à la main annonce TEMPS D'ATTENTE ESTIMÉ : QUARANTE "
+                    "ANS, et, dessous, en plus petit : NOUS VOUS REMERCIONS DE "
+                    "VOTRE PATIENCE. Les guichets 1 à 13 sont fermés. Le guichet "
+                    "14, tout au bout, ne l'est pas."
+                ),
+                "transitions": {"continue": "guichet_de_la_mort"},
+            },
+            "guichet_de_la_mort": {
+                "type": "enigme",
+                # Dernier indice, dans l'énoncé même : « VOUS VENEZ DE PASSER LA
+                # JOURNÉE EN SA COMPAGNIE ».
+                "text": (
+                    "Au guichet 14, la silhouette est très grande, très noire, et "
+                    "sa robe ne bouge pas dans les courants d'air. Une faux est "
+                    "appuyée contre le classeur, à côté d'un mug ébréché portant "
+                    "la mention MEILLEUR EMPLOYÉ DU MOIS. Elle lit votre dossier "
+                    "avec une attention polie. « ERREUR DE SAISIE, dit-elle "
+                    "enfin. VOUS ÊTES VIVANT. J'EN SUIS SINCÈREMENT DÉSOLÉ : LA "
+                    "PLUME A RIPÉ, CELA ARRIVE. » Elle repose le dossier. « JE "
+                    "PEUX RECTIFIER. MAIS LE RÈGLEMENT DEMANDE UNE PREUVE QUE "
+                    "VOUS AVEZ BIEN VÉCU AUJOURD'HUI, ET JE SUIS TENU AU "
+                    "RÈGLEMENT COMME VOUS L'ÊTES À LA FILE. » Les deux points de "
+                    "lumière bleue se lèvent vers vous. « ÉCOUTEZ. ELLE NE PORTE "
+                    "AUCUNE LAME, ET POURTANT ELLE A VIDÉ CES BANCS AVANT MOI. "
+                    "ELLE NE FIGURE SUR AUCUN REGISTRE, ET C'EST ELLE QUI LES "
+                    "REMPLIT. ON NE MEURT PAS D'ELLE, DIT-ON — ET POURTANT VOUS "
+                    "EN ÊTES TOUS MORTS UN PEU. VOUS VENEZ DE PASSER LA JOURNÉE "
+                    "EN SA COMPAGNIE. QU'EST-CE ? » Un temps. « VOUS AVEZ TROIS "
+                    "RÉPONSES. C'EST LE FORMULAIRE QUI L'EXIGE, PAS MOI. »"
+                ),
+                "max_attempts": 3,
+                # Garde anti-fuite déterministe (§1.13) : le vocabulaire de
+                # l'attente est PARTOUT dans ce scénario (file, queue, bancs,
+                # patience) — le narrateur peut le lâcher en racontant la scène,
+                # exactement comme « la trace » dans la_ruse_du_gobelin.
+                "solution_words": ["attend", "attent", "queue", "patient", "file"],
+                "riddle_master": (
+                    "la Mort de service, préposée au guichet 14 du Bureau du "
+                    "Recensement des Vivants et Assimilés. Parle en petites "
+                    "capitales, d'une voix grave qui n'emprunte pas l'air pour "
+                    "arriver. Courtoise, jamais moqueuse, sincèrement navrée des "
+                    "désagréments administratifs ; elle trouve ce formulaire aussi "
+                    "absurde que vous et le remplit quand même, parce que c'est "
+                    "son office. Elle prend au sérieux chaque réponse, même "
+                    "mauvaise, et la commente comme un fonctionnaire consciencieux "
+                    "qui aurait aimé pouvoir la valider."
+                ),
+                "no_match_hint": (
+                    "La réponse ne convient pas. La Mort note quelque chose dans "
+                    "la marge du dossier, sans hâte, et repose sa plume bien "
+                    "droite à côté du buvard."
+                ),
+                "failure_hint": (
+                    "C'était la troisième et dernière réponse. La Mort referme le "
+                    "dossier avec un soin infini, repose son mug hors de portée, "
+                    "et prend la faux appuyée contre le classeur — sans hâte, sans "
+                    "colère, comme on décroche un outil dont on se serait bien "
+                    "passé aujourd'hui."
+                ),
+                "triggers": [
+                    {
+                        "id": "bonne_reponse",
+                        "match": (
+                            "répondre à l'énigme : l'attente, attendre, la file "
+                            "d'attente, la queue, le temps passé à patienter, le "
+                            "temps perdu à attendre son tour. La réponse doit "
+                            "désigner le FAIT D'ATTENDRE ou la file elle-même — "
+                            "des concepts voisins mais distincts comme l'ennui, "
+                            "le temps en général, la vieillesse, la paperasse, la "
+                            "bureaucratie ou l'administration ne conviennent PAS"
+                        ),
+                        "outcome_hint": (
+                            "C'est la bonne réponse : l'attente — celle de la file "
+                            "longue de trois lieues, celle des bancs où l'on "
+                            "tient encore son ticket, celle du troll qui attend sa "
+                            "pause depuis mille deux cents ans, celle que le "
+                            "joueur vient de vivre toute la journée. La Mort "
+                            "trempe sa plume et rectifie le registre."
+                        ),
+                    },
+                    {
+                        "id": "defier",
+                        "match": (
+                            "attaquer la Mort, refuser de répondre à l'épreuve, "
+                            "ou tenter de rectifier soi-même le registre en "
+                            "saisissant le dossier ou la plume"
+                        ),
+                        "outcome_hint": (
+                            "Le joueur refuse la procédure : la Mort repose son "
+                            "mug hors de portée, décroche la faux appuyée contre "
+                            "le classeur, et se met en garde sans la moindre "
+                            "colère — elle a de la paperasse pour ce cas de "
+                            "figure aussi."
+                        ),
+                    },
+                ],
+                "transitions": {
+                    "bonne_reponse": "epilogue_sagesse",
+                    "defier": "mort_combat",
+                    "ECHEC_FINAL": "mort_combat",
+                },
+            },
+            "mort_combat": {
+                "type": "combat",
+                "enemy_key": "la_mort_de_service",
+                # L'override porte le tell d'inébranlabilité du boss (rien à
+                # entamer sous la robe), comme le gardien du pont et l'Ancien.
+                "intro_override": (
+                    "La Mort contourne le guichet 14, et le guichet 14 paraît "
+                    "soudain très petit. « POUR INFORMATION, dit-elle en levant la "
+                    "faux, CECI EST UNE PROCÉDURE CONTRADICTOIRE, PAS UNE "
+                    "SANCTION. VOUS AVEZ LE DROIT DE VOUS DÉFENDRE JUSQU'À "
+                    "L'EXPIRATION DU DÉLAI. » Les deux points bleus s'inclinent "
+                    "poliment. « JE VOUS LE SOUHAITE SINCÈREMENT. » Sous la robe "
+                    "qui ne bouge toujours pas dans les courants d'air, il n'y a "
+                    "rien à entamer, aucune faille où viser : seul le temps peut "
+                    "clore cette affaire."
+                ),
+                "transitions": {"victory": "epilogue_combat", "flee": END_FLEE},
+            },
+            "epilogue_sagesse": {
+                "type": "narration",
+                # Parole de sagesse : le comique tourne au grave sans se renier.
+                # Aucun secret de bestiaire (retour utilisateur du 2026-07-15).
+                "text": (
+                    "« L'ATTENTE, confirme la Mort. C'EST LA RÉPONSE. » La plume "
+                    "gratte, un tampon tombe, et quelque part dans le bâtiment un "
+                    "registre vous rend votre nom. Elle vous tend le formulaire "
+                    "B-12 contresigné, et vous regarde un instant de plus que "
+                    "nécessaire. « JE PRENDS TOUT LE MONDE UNE FOIS, dit-elle "
+                    "sans aucune menace. C'EST MON TRAVAIL, ET JE LE FAIS BIEN. "
+                    "MAIS CEUX QUI SONT SUR CES BANCS, JE NE LES AI PAS PRIS : "
+                    "ILS SE SONT DONNÉS EN PETITES PARTS, UN APRÈS-MIDI À LA "
+                    "FOIS, EN ATTENDANT QUE LEUR VIE COMMENCE. » Elle repose sa "
+                    "plume bien droite à côté du buvard. « VOUS AVEZ ENCORE "
+                    "BEAUCOUP DE JOURS. NE ME LES DONNEZ PAS PAR AVANCE. » "
+                    "Dehors, la file n'a pas avancé d'un pas ; vous, si."
+                ),
+                "transitions": {"continue": END_VICTORY},
+            },
+            "epilogue_combat": {
+                "type": "narration",
+                # Victoire mécanique, mais on ne « tue » pas la Mort : le délai
+                # expire, le dossier est classé — cohérent avec sa personality.
+                "text": (
+                    "Quelque part au-dessus de vous, une horloge administrative "
+                    "sonne, et la Mort s'arrête net au milieu d'un geste. Elle "
+                    "abaisse la faux, consulte le dossier, puis l'horloge, avec "
+                    "l'air de quelqu'un qui vérifie une addition. « DÉLAI EXPIRÉ. "
+                    "L'AFFAIRE EST CLASSÉE SANS SUITE. » Elle appose un tampon "
+                    "sur le formulaire B-12 et vous le tend, sans la moindre "
+                    "rancune ; puis elle range sa faux contre le classeur et "
+                    "récupère son mug. « VOUS VOUS ÊTES BIEN DÉFENDU. C'EST NOTÉ "
+                    "AU DOSSIER. » En repassant devant les bancs, vous remarquez "
+                    "le petit rectangle de carton glissé entre les pages de votre "
+                    "formulaire : une convocation, guichet 14, dans quarante ans. "
+                    "Le service, au moins, est ponctuel."
+                ),
+                "transitions": {"continue": END_VICTORY},
+            },
+        },
+    },
 }
+
+
+# Garde-fou de cohérence (au chargement du module) : tout scénario doit déclarer un ton
+# connu. Un ton oublié passerait sinon inaperçu — le scénario serait narré au registre
+# par défaut sans que rien ne le signale.
+for _key, _scen in SCENARIOS.items():
+    if _scen.get("tone") not in TONES:
+        raise ValueError(
+            f"Scénario '{_key}' : ton manquant ou inconnu ({_scen.get('tone')!r}). "
+            f"Tons disponibles : {', '.join(TONES)}"
+        )
