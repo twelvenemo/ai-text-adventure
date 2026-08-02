@@ -763,7 +763,11 @@ SCENARIOS_EN = {
                         ),
                     },
                     "rebrousser_chemin": {
-                        "match": "turn back, retrace your steps toward the previous galleries",
+                        "match": (
+                            "turn back, retrace your steps toward the previous "
+                            "galleries — including going back to fetch the missing "
+                            "key or whatever was left behind"
+                        ),
                         "outcome_hint": (
                             "The player leaves the chest behind and heads back "
                             "down the gallery."
@@ -864,7 +868,12 @@ SCENARIOS_EN = {
                         "match": (
                             "answer the riddle: the echo, the resonance, the "
                             "sound that returns or bounces back (like the one in "
-                            "the galleries)"
+                            "the galleries) "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: the echo, the very one that "
@@ -1026,7 +1035,15 @@ SCENARIOS_EN = {
                 ),
                 "triggers": {
                     "bonne_reponse": {
-                        "match": "answer the riddle: time, the centuries, the years, the passing ages",
+                        "match": (
+                            "answer the riddle: time, the centuries, the years, the "
+                            "passing ages. "
+                            "The answer counts whatever its phrasing: given on its own "
+                            "(\"the track\") or wrapped in a sentence, including in the "
+                            "first person and the past tense (\"the footprints I "
+                            "followed from the village\") — what it NAMES is what "
+                            "matters, never how it is worded."
+                        ),
                         "outcome_hint": (
                             "It is the right answer: time, the very thing that "
                             "brought down the corridor, gnawed the stone, erased "
@@ -1131,7 +1148,12 @@ SCENARIOS_EN = {
                         "match": (
                             "answer the riddle: the river, the torrent, the "
                             "stream, the watercourse — running water (like the "
-                            "water in the ravine under the bridge)"
+                            "water in the ravine under the bridge) "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: the torrent roaring at the "
@@ -1316,7 +1338,11 @@ SCENARIOS_EN = {
                         ),
                     },
                     "rebrousser_chemin": {
-                        "match": "turn back, retrace your steps toward the graveyard",
+                        "match": (
+                            "turn back, retrace your steps toward the graveyard "
+                            "— including going back to fetch the missing key or "
+                            "whatever was left behind"
+                        ),
                         "outcome_hint": (
                             "The player leaves the chapel behind and goes back "
                             "down toward the graveyard."
@@ -1430,7 +1456,12 @@ SCENARIOS_EN = {
                     "bonne_reponse": {
                         "match": (
                             "answer the riddle: fear, terror, dread, horror, "
-                            "panic — fear itself"
+                            "panic — fear itself "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: fear, the very thing that "
@@ -1620,7 +1651,11 @@ SCENARIOS_EN = {
                         ),
                     },
                     "rebrousser_chemin": {
-                        "match": "turn back, retrace your steps toward the bonefield",
+                        "match": (
+                            "turn back, retrace your steps toward the bonefield "
+                            "— including going back to fetch the missing key or "
+                            "whatever was left behind"
+                        ),
                         "outcome_hint": (
                             "The player leaves the fort behind and returns "
                             "toward the bonefield."
@@ -1736,7 +1771,12 @@ SCENARIOS_EN = {
                     "bonne_reponse": {
                         "match": (
                             "answer the riddle: blood, spilled blood, the blood "
-                            "of the soldiers or the armies"
+                            "of the soldiers or the armies "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: blood, the very thing that "
@@ -1891,7 +1931,12 @@ SCENARIOS_EN = {
                             "answer the riddle: the track, the tracks, the "
                             "trail, the footprint or footprints, the prints "
                             "left on the ground — the mark a passage leaves "
-                            "behind"
+                            "behind "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: the track — the one born "
@@ -2018,7 +2063,12 @@ SCENARIOS_EN = {
                         "match": (
                             "answer the riddle: the void, space, nothingness, "
                             "the vacuum of space — what surrounds the ship "
-                            "and has no bottom"
+                            "and has no bottom "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "It is the right answer: the void, the very thing "
@@ -2205,7 +2255,12 @@ SCENARIOS_EN = {
                             "the ACT OF WAITING or the queue itself — neighbouring "
                             "but distinct notions such as boredom, time in "
                             "general, old age, paperwork, bureaucracy or "
-                            "administration do NOT qualify"
+                            "administration do NOT qualify "
+                            "The answer counts whatever its phrasing: given on its own (\"the "
+                            "track\") or wrapped in a sentence, including in the first person "
+                            "and the past tense (\"the footprints I followed from the "
+                            "village\") — what it NAMES is what matters, never how it is "
+                            "worded."
                         ),
                         "outcome_hint": (
                             "That is the right answer: the wait — the one in the "

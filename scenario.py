@@ -41,6 +41,14 @@ Types de scène (briques réutilisables, adressées par id) :
                 résultat — les solutions vivent ici, dans le code. Tant qu'aucun
                 déclencheur valide ne matche, le joueur reste sur la scène et retente
                 (rester bloqué fait partie du jeu : la solution existe et se cherche).
+                RÈGLE D'ÉCRITURE DES "match" (2026-08-02, audit gpt-oss-120b) : décrire
+                l'INTENTION du joueur, pas seulement le geste — un "match" qui ne dit
+                que le mouvement rate le but ("revenir sur ses pas" refusait "je
+                retourne chercher la clé", alors que la boucle existe pour ça). Et
+                puisque le modèle peut lire une réponse enveloppée dans une phrase à la
+                première personne au passé comme un récit d'action plutôt que comme une
+                réponse ("les empreintes que j'ai suivies"), les "match" des épreuves
+                précisent que la TOURNURE ne compte pas, seul le contenu désigné.
                 Issues : les ids des déclencheurs (les "transitions" sont indexées par
                 ces ids).
                 Champs optionnels de scène pour une énigme à essais limités :
@@ -371,7 +379,12 @@ SCENARIOS = {
                     },
                     {
                         "id": "rebrousser_chemin",
-                        "match": "faire demi-tour, revenir sur ses pas vers les galeries précédentes",
+                        "match": (
+                                "faire demi-tour, revenir sur ses pas vers les "
+                                "galeries précédentes — y compris pour aller "
+                                "chercher la clé qui manque ou ce qu'on a oublié "
+                                "derrière soi"
+                            ),
                         "outcome_hint": (
                             "Le joueur laisse le coffre derrière lui et rebrousse chemin "
                             "dans la galerie."
@@ -495,7 +508,12 @@ SCENARIOS = {
                         "id": "bonne_reponse",
                         "match": (
                             "répondre à l'énigme : l'écho, la résonance, le son qui "
-                            "revient ou qui rebondit (comme celui des galeries)"
+                            "revient ou qui rebondit (comme celui des galeries) "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : l'écho, celui-là même qui double "
@@ -704,7 +722,12 @@ SCENARIOS = {
                         "id": "bonne_reponse",
                         "match": (
                             "répondre à l'énigme : le temps, les siècles, les années, les "
-                            "âges qui passent"
+                            "âges qui passent "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le temps, celui-là même qui a "
@@ -836,7 +859,12 @@ SCENARIOS = {
                         "match": (
                             "répondre à l'énigme : la rivière, le torrent, le cours "
                             "d'eau, le ruisseau, le fleuve — l'eau qui coule (comme "
-                            "celle du ravin sous le pont)"
+                            "celle du ravin sous le pont) "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le torrent qui gronde au fond du "
@@ -1076,7 +1104,11 @@ SCENARIOS = {
                     },
                     {
                         "id": "rebrousser_chemin",
-                        "match": "faire demi-tour, revenir sur ses pas vers le cimetière",
+                        "match": (
+                                "faire demi-tour, revenir sur ses pas vers le "
+                                "cimetière — y compris pour aller chercher la clé "
+                                "qui manque ou ce qu'on a oublié derrière soi"
+                            ),
                         "outcome_hint": (
                             "Le joueur laisse la chapelle derrière lui et redescend "
                             "vers le cimetière."
@@ -1213,7 +1245,12 @@ SCENARIOS = {
                         "id": "bonne_reponse",
                         "match": (
                             "répondre à l'énigme : la peur, la terreur, l'effroi, "
-                            "l'épouvante, la panique — la peur elle-même"
+                            "l'épouvante, la panique — la peur elle-même "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : la peur, celle-là même qui a "
@@ -1450,7 +1487,12 @@ SCENARIOS = {
                     },
                     {
                         "id": "rebrousser_chemin",
-                        "match": "faire demi-tour, revenir sur ses pas vers le champ d'ossements",
+                        "match": (
+                                "faire demi-tour, revenir sur ses pas vers le "
+                                "champ d'ossements — y compris pour aller chercher "
+                                "la clé qui manque ou ce qu'on a oublié derrière "
+                                "soi"
+                            ),
                         "outcome_hint": (
                             "Le joueur laisse le fortin derrière lui et retourne vers "
                             "le champ d'ossements."
@@ -1588,7 +1630,12 @@ SCENARIOS = {
                         "id": "bonne_reponse",
                         "match": (
                             "répondre à l'énigme : le sang, le sang versé, le sang "
-                            "des soldats ou des armées"
+                            "des soldats ou des armées "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le sang, celui-là même qui a "
@@ -1798,7 +1845,12 @@ SCENARIOS = {
                             "répondre à l'énigme : la trace, les traces, "
                             "l'empreinte, les empreintes de pas, la piste, les "
                             "pas laissés sur le sol — la marque qu'un passage "
-                            "laisse derrière lui"
+                            "laisse derrière lui "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : la trace — celle qui naît "
@@ -1965,7 +2017,12 @@ SCENARIOS = {
                         "match": (
                             "répondre à l'énigme : le vide, l'espace, le néant, le "
                             "vide spatial — ce qui entoure le vaisseau et n'a pas de "
-                            "fond"
+                            "fond "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : le vide, celui-là même qui a "
@@ -2218,7 +2275,12 @@ SCENARIOS = {
                             "désigner le FAIT D'ATTENDRE ou la file elle-même — "
                             "des concepts voisins mais distincts comme l'ennui, "
                             "le temps en général, la vieillesse, la paperasse, la "
-                            "bureaucratie ou l'administration ne conviennent PAS"
+                            "bureaucratie ou l'administration ne conviennent PAS "
+                            "La réponse est valable quelle que soit sa tournure : donnée seule "
+                            "(« la trace ») ou enveloppée dans une phrase, y compris à la "
+                            "première personne et au passé (« les empreintes que j'ai suivies "
+                            "depuis le village ») — c'est ce qu'elle DÉSIGNE qui compte, jamais "
+                            "sa formulation."
                         ),
                         "outcome_hint": (
                             "C'est la bonne réponse : l'attente — celle de la file "
