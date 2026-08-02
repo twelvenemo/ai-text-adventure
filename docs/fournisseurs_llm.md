@@ -143,6 +143,64 @@ Lecture de cette chaîne :
 
 Le compromis est explicite : on ne perd jamais la partie, on perd au pire le registre.
 
+## Changer de modèle : ce qu'il faut refaire
+
+Changer de modèle ne se limite pas à éditer `.env`. Le jeu demande **trois contrats**
+à son LLM (voir en tête de ce fichier), et seul le premier est réellement fragile d'un
+modèle à l'autre.
+
+### 1. Rejouer l'audit du matching — obligatoire
+
+```bash
+python3 audit_matching.py --modele openai/gpt-oss-120b   # ou --rapide
+```
+
+`audit_matching.py` (racine du dépôt) rejoue 48 formulations réelles de joueur sur les
+18 scènes énigme et **sort en erreur** dès qu'un cas échoue. Il distingue trois natures
+d'anomalie, par gravité croissante :
+
+| Anomalie | Ce que vit le joueur | Remède |
+|---|---|---|
+| **Faux négatif** | Il a la bonne idée et se fait refuser — sur une épreuve, un essai perdu sur trois | Élargir le `match` : décrire l'**intention**, pas le geste ; ne pas laisser la **tournure** peser |
+| **Faux positif** | Une réponse fausse est acceptée, l'énigme ne veut plus rien dire | Resserrer le `match` en excluant les concepts voisins |
+| **Mauvais déclencheur** | L'action l'emmène dans une autre branche du scénario sans qu'il comprenne | Départager les `match` concurrents |
+
+La batterie contient **les deux familles de cas**, et c'est délibéré : plusieurs pièges
+anti-faux-positif reprennent volontairement la tournure autorisée avec un contenu faux
+(« le vent que j'ai senti sur la piste », « la boue que j'ai piétinée »). Sans eux, on
+peut « réparer » des faux négatifs en élargissant les `match` jusqu'à vider les énigmes
+de leur sens sans s'en apercevoir.
+
+### 2. Vérifier les `match` élargis pour un modèle précis
+
+Deux élargissements datent du 2026-08-02, et ils ne se valent pas :
+
+- **Le but des boucles de retour** (« y compris pour aller chercher la clé qui
+  manque ») — **à conserver quel que soit le modèle**. Ce n'était pas une faiblesse de
+  `gpt-oss-120b` : le `match` décrivait un geste sans son intention, n'importe quel
+  modèle pouvait le rater. C'est une correction intrinsèque.
+- **La clause sur la tournure** des huit `match` de `bonne_reponse` (« c'est ce que la
+  réponse DÉSIGNE qui compte, jamais sa formulation ») — **à réévaluer**. Elle compense
+  un comportement observé chez `gpt-oss-120b` : llama-3.3 et Gemini acceptaient « les
+  empreintes que j'ai suivies » sans elle. Elle est *a priori* inoffensive ailleurs
+  (elle ne dit rien sur le contenu, et les pièges anti-faux-positif le confirment), mais
+  ce n'est pas garanti pour un modèle futur : si l'audit signale des faux positifs de
+  forme après un changement, c'est la première clause à interroger.
+
+### 3. Contrôler le reste
+
+- **Garde anti-fuite** (`solution_words`, §1.13) : la relance automatique protège déjà,
+  mais un modèle plus bavard la déclenchera plus souvent — donc plus de replis sobres.
+  À surveiller sur l'épreuve de l'Ancien et celle de l'attente, les deux dont la réponse
+  appartient au vocabulaire naturel du décor.
+- **Registre** (§1.14ter) : à vérifier à l'œil sur une scène, en comparant deux tons
+  éloignés (comique / clinique). C'est le contrat le plus inégal d'un modèle à l'autre,
+  mais aussi le moins grave — un ton plat n'empêche pas de jouer.
+- **Contrat d'outil forcé** : certains modèles échouent en `tool_use_failed`
+  (`qwen/qwen3.6-27b`, `llama-3.1-8b-instant`). Ce n'est **pas** une erreur de quota :
+  aucun repli ne se déclenche, l'erreur remonte au joueur. Un modèle qui échoue ici est
+  éliminé d'office.
+
 ## Recommandation
 
 1. **Fait, sans rien dépenser** : la chaîne ci-dessus. On récupère le registre *et* un

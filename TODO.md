@@ -2,6 +2,10 @@
 
 > Fichier de suivi des tâches. Mettre à jour à chaque tâche terminée (déplacer dans « Fait » avec la date).
 
+> **Avant de changer de modèle LLM** : rejouer `python3 audit_matching.py` (procédure
+> complète dans [docs/fournisseurs_llm.md](docs/fournisseurs_llm.md)). Le matching
+> sémantique est le seul contrat du jeu qui dépende vraiment du modèle.
+
 ## À faire
 - [ ] **Essayer Kimi si un budget est acceptable** (2026-07-31) — seul candidat restant de l'étude ([docs/fournisseurs_llm.md](docs/fournisseurs_llm.md)) : API compatible OpenAI avec `tool_choice` forcé, intégration ≈ 15 lignes (`KimiProvider(OpenAIProvider)` + entrée `kimi:kimi-k3` dans la chaîne), et un modèle classé top 10 en **écriture créative** *et* **suivi d'instructions** — le couple qui manque ici. Frein : **aucun palier gratuit** (1 $ minimum pour ouvrir l'accès, 3 requêtes/minute au Tier 0 ; 10 $ pour 200 RPM). À valider par un test réel avant de trancher
 - [ ] **Exploiter l'inventaire en combat** — les objets (ex : arme arcanique) ne sont pas encore connus du LLM de combat
