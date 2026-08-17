@@ -2385,3 +2385,39 @@ for _key, _scen in SCENARIOS.items():
             f"Scénario '{_key}' : ton manquant ou inconnu ({_scen.get('tone')!r}). "
             f"Tons disponibles : {', '.join(TONES)}"
         )
+
+
+# ─── Scénarios écrits dans un fichier Markdown (2026-08-17, §1.1ter) ──────────
+# `SCENARIOS` est consommé comme un dict ordinaire par app.py et main.py : un scénario
+# venu d'un fichier s'y greffe sans qu'un seul consommateur ait à le savoir. Les
+# fichiers vivent dans `scenarios/` ; leur miroir anglais est repris par translations.py
+# (SCENARIOS_EXTERNES_EN), qui importe ce module — d'où le sens de la dépendance.
+#
+# Un fichier invalide est ÉCARTÉ, jamais fatal : le jeu démarre avec les autres, et
+# l'anomalie est écrite sur la sortie d'erreur. Le contrôle complet, situé (fichier,
+# ligne, scène), est `python3 scenario_md.py`.
+from scenario_md import charger_dossier as _charger_dossier  # noqa: E402
+
+_externes, SCENARIOS_EXTERNES_EN, _anomalies = _charger_dossier()
+
+# Un fichier ne peut pas prendre la place d'un scénario du cœur : sans cette garde, un
+# `.md` déposé avec la clé `lembuscade_du_pont` remplacerait silencieusement le pont.
+for _cle in sorted(set(_externes) & set(SCENARIOS)):
+    _externes.pop(_cle)
+    SCENARIOS_EXTERNES_EN.pop(_cle, None)
+    _anomalies.append(
+        f"scenarios/{_cle}.md : la clé « {_cle} » est déjà celle d'un scénario du code — "
+        "fichier écarté (choisissez une autre clé)."
+    )
+
+SCENARIOS_EXTERNES = set(_externes)
+SCENARIOS.update(_externes)
+
+if _anomalies:
+    import sys as _sys
+
+    print(f"\n[scenarios/] {len(_anomalies)} anomalie(s) — scénario(s) écarté(s) :",
+          file=_sys.stderr)
+    for _anomalie in _anomalies:
+        print(_anomalie, file=_sys.stderr)
+    print("Contrôle complet : python3 scenario_md.py\n", file=_sys.stderr)

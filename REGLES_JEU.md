@@ -83,6 +83,37 @@ Deux niveaux, et la distinction est nette : **erreur** (le jeu casse ou une règ
 
 Les deux modes partagent le même schéma JSON (`resolve_narrative_action` / `NARRATIVE_SCHEMA`) et le même code de récompense/pénalité — seul le prompt système envoyé au LLM change (`NARRATIVE_SYSTEM_PROMPT_CHANCE` vs `NARRATIVE_SYSTEM_PROMPT_JUGEMENT`).
 
+### 1.1ter Scénarios écrits dans un fichier Markdown (`scenarios/*.md`, 2026-08-17)
+
+**Un scénario n'a plus besoin d'être écrit en Python.** Tout fichier `.md` déposé dans `scenarios/` devient un scénario jouable à égalité avec les huit du cœur — même moteur, même combat, même chaîne LLM, qui ignorent tout de son origine. Le point d'accroche est celui repéré par l'étude : `SCENARIOS` est consommé comme un **dict ordinaire** par `app.py` et `main.py`, un chargeur peut donc le peupler à la fin de `scenario.py` **sans toucher un seul consommateur**. Documentation d'auteur : [scenarios/README.md](scenarios/README.md) ; modèle annoté : `scenarios/exemples/le_puits_des_murmures.md`.
+
+**Le format tient en une règle** : les lignes `clé: valeur` **collées au titre** sont de la mécanique, tout ce qui suit la première ligne vide est de la **prose**. C'est la proportion réelle qui l'impose — la prose pèse plus de 90 % du volume d'un scénario, la mécanique tient en une quinzaine de champs.
+
+```markdown
+## scene: le_veilleur
+type: enigme
+max_attempts: 3
+solution_words: [reflet, reflète, miroir]
+transitions: {bonne_reponse: epilogue_sagesse, defier: le_noye, ECHEC_FINAL: le_noye}
+
+Un homme se tient debout dans l'eau, au fond du puits, et il vous attend depuis longtemps.
+
+-- en --
+A man stands in the water at the bottom of the well, and he has been waiting for you a long time.
+```
+
+Les noms de champs sont **exactement ceux de `scenario.py`** : le contributeur lit `REGLES_JEU.md` et les fiches de `docs/scenarios/` sans avoir à traduire un second vocabulaire. Deux commodités de lecture : la prose d'une scène `combat` **est** son `intro_override` (ce qu'on écrit sous un combat est ce que le joueur lit quand il s'engage), et les fins s'écrivent avec leur nom lisible (`END_VICTORY`) plutôt qu'avec la valeur interne.
+
+**Pas de YAML, et c'est délibéré.** L'étude recommandait un front-matter YAML ; la mécanique s'est révélée assez pauvre (scalaires, listes plates, dictionnaires plats) pour qu'un analyseur de quelques dizaines de lignes la couvre entièrement. Trois gains concrets : **aucune dépendance nouvelle** ; des **messages situés** (fichier, ligne, scène) que la bibliothèque ne saurait pas produire — c'est tout l'enjeu ; et surtout la valeur d'une clé est lue **telle quelle**, ce qui supprime le piège classique du YAML — une prose qui contient un deux-points, un guillemet ou une apostrophe ne casse rien. La question de `yaml.safe_load` (§4.5 de l'étude) disparaît par la même occasion : un fichier de scénario ne peut structurellement rien exprimer d'autre que du texte.
+
+**L'anglais est obligatoire** (décision de Cédric, 2026-08-17). Chaque texte s'écrit deux fois : bloc `-- en --` pour la prose, suffixe `_en` pour les champs (`match_en`, `riddle_master_en`…). Conséquence heureuse : les scénarios externes passent le test de complétude de `translations.py` (§1.14bis) **comme ceux du cœur, sans exception à écrire**. Le coût est réel et connu — ~7 700 caractères de miroir pour un scénario de 9 scènes — et c'est ce que le bouton « traduire » d'un futur éditeur (lot 7) viendrait alléger.
+
+**La validation n'est pas réécrite : elle est déléguée** à `valider_scenarios.py` (§1.1bis), dont les constats sont re-situés sur la ligne du fichier fautif. C'est la raison d'être du lot 0 : un fichier externe subit exactement les mêmes contrôles que le cœur du jeu — issues obligatoires, atteignabilité, `END_VICTORY` joignable, déclencheurs, objets obtenables, **tells de finisher dans les deux langues**. S'y ajoutent les contrôles propres au format : champ inconnu, miroir anglais manquant, clé mal formée.
+
+**Un fichier invalide n'empêche jamais le jeu de démarrer** : il est écarté, bruyamment, sur la sortie d'erreur, et les autres scénarios se chargent. Un contributeur ne casse pas le jeu des autres. Deux gardes de sûreté : la clé est contrainte à `[a-z0-9_]+` (elle sert de nom de dossier pour la vignette — sans quoi `../../` écrirait hors du dossier prévu le jour où un éditeur écrira des fichiers, étude §7.3), et **un fichier ne peut pas prendre la place d'un scénario du cœur** (un `.md` portant la clé `lembuscade_du_pont` est écarté, le pont reste intact).
+
+**Ce qu'un fichier ne peut pas encore faire** : créer une créature (`enemy_key` doit désigner l'une des 18 fiches de `bestiaire.py`) ni un objet (`gives_item` se limite à `scenario.ITEMS`). C'est le lot suivant du chantier.
+
 ### 1.2 Jauges (joueur et ennemis)
 
 Le joueur et chaque ennemi possèdent trois jauges :
@@ -1049,3 +1080,15 @@ Idempotence : si `gives_item` désigne un objet déjà possédé (ex : refouille
 - **La règle des tells est vérifiée dans les deux langues.** Une table `TELLS` (les mots auxquels se reconnaît le tell de chaque créature, en français et en anglais) est la trace vérifiable de §1.7bis ; **l'anglais est la langue par défaut du jeu**, un tell perdu dans le miroir y est perdu pour la majorité des parties. Ajouter un ennemi à finisher **sans l'inscrire dans la table est une erreur** — la table ne peut donc pas prendre du retard sur le bestiaire.
 - **Enseignement de méthode** : une règle de conception écrite dans `REGLES_JEU.md` et jamais vérifiée par une machine dérive silencieusement. §1.7bis datait du 2026-07-15 et était respectée sur les 21 `intro_override` — mais personne n'avait pensé à relire les `intro` d'origine.
 - **Correction de documentation au passage** : §1.1bis décrivait encore un champ de scène `image` « réservé » sur chaque scène, supprimé par la direction du 2026-07-27. Le validateur, lui, refuse désormais ce champ — la documentation et le code disaient deux choses différentes.
+
+### 2026-08-17 — Scénarios en fichier Markdown : analyseur et validation (§1.1ter)
+- **Lots 1 et 2 de [docs/etude_scenario_markdown.md](docs/etude_scenario_markdown.md)**, dans la foulée du lot 0. Nouveau module `scenario_md.py` (analyseur, validation, export) et nouveau dossier `scenarios/`. Le point d'accroche prévu par l'étude a tenu **exactement** comme annoncé : `SCENARIOS` étant un dict ordinaire, le chargeur se greffe à la fin de `scenario.py` et **aucun consommateur n'a bougé** — ni `app.py`, ni `main.py`, ni le combat, ni la chaîne LLM.
+- **Décision de Cédric : l'anglais est obligatoire** pour un scénario externe. Coût assumé (~7 700 caractères de miroir pour 9 scènes) ; contrepartie appréciable, les contributions passent le test de complétude de `translations.py` sans exception à écrire, et le menu reste homogène dans les deux langues.
+- **Le format s'est écarté de l'étude sur un point : pas de YAML.** Une fois la mécanique inventoriée (scalaires, listes plates, dictionnaires plats), un analyseur maison la couvre entièrement pour trois gains qui comptent plus que la bibliothèque : aucune dépendance nouvelle, des **messages situés** (fichier, ligne, scène), et une valeur de clé lue **telle quelle** — le piège classique du YAML (une prose qui contient un deux-points ou un guillemet) n'existe pas ici. La question de `yaml.safe_load` (§4.5 de l'étude) disparaît avec lui.
+- **Le lot 0 a payé exactement comme prévu** : la validation du graphe n'est pas réécrite, elle est **déléguée** à `valider_scenarios.py`, dont les constats sont re-situés sur la ligne du fichier. Un fichier externe subit donc les mêmes contrôles que le cœur du jeu, tells de finisher compris. Deux ajouts au lot 0 pour rendre ça possible : les paramètres `fichiers` (une contribution n'a ni vignette ni fiche à fournir) et `scenario_en` — le miroir anglais est désormais **passé** plutôt qu'importé, ce qui casse la dépendance circulaire `scenario → scenario_md → valider_scenarios → translations → scenario` et permet de valider un scénario **candidat**, pas encore chargé.
+- **Test de vérité du chantier, réussi** : les **huit scénarios du jeu** s'exportent dans le format puis se relisent à l'identique — 97 scènes, tous les types de champs, **les deux langues** (`python3 scenario_md.py --test`). Le format peut donc porter un scénario réel sans rien perdre. `--exporter` sert au passage de convertisseur : on part d'un scénario existant plutôt que d'une page blanche (étude §4.4).
+- **Le modèle annoté a été écrit à la main**, et c'est lui qui a trouvé les manques : *Le Puits des Murmures* (7 scènes, `scenarios/exemples/`) a révélé que l'en-tête refusait un titre de document et des commentaires avant lui, et que les fins devaient s'écrire `END_VICTORY` plutôt que `__victoire__`. **Un format ne se juge qu'à l'écriture** — l'aller-retour automatique, lui, n'aurait jamais vu ces deux-là.
+- **Onze fautes de contributeur passées au banc** (transition vers une scène renommée, miroir anglais oublié, champ mal orthographié, `max_attempts` sans `ECHEC_FINAL`, ton inconnu, ennemi inconnu, tell effacé, prose collée au titre, clé absente, déclencheur sans transition) : toutes produisent un message situé. Deux affinages sont venus de là — une faute de mécanique produit **un** message et non cinq (le reste de la section est relu comme de la prose, ce qui est presque toujours l'intention), et un constat de niveau scénario pointe sur l'en-tête plutôt que nulle part.
+- **Deux gardes de sûreté**, à titre préventif puisque rien n'écrit encore de fichier : la clé est contrainte à `[a-z0-9_]+` (elle sert de nom de dossier — la traversée de chemin du §7.3 de l'étude), et **un fichier ne peut pas remplacer un scénario du cœur** (un `.md` portant la clé `lembuscade_du_pont` est écarté, le pont reste intact).
+- **Un fichier invalide n'est jamais fatal** : il est écarté avec un message sur la sortie d'erreur, le jeu démarre avec les autres scénarios. Un contributeur ne casse pas le jeu des autres — et le contrôle complet reste à une commande, `python3 scenario_md.py`.
+- **Vérifié de bout en bout** : copié dans `scenarios/`, l'exemple apparaît au menu web dans les deux langues, son absence de vignette est déjà gérée (`static_url_if_exists`), le graphe et la complétude des traductions restent verts à 9 scénarios. Le fichier est ensuite ressorti du dossier chargé : le menu du jeu reste **curé à huit scénarios**, l'exemple est à un `cp` d'être jouable.

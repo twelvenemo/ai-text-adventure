@@ -46,8 +46,12 @@ import unicodedata
 from pathlib import Path
 
 import scenario
-import translations
 from bestiaire import BESTIARY
+
+# `translations` n'est PAS importé ici : ce module est appelé par `scenario_md.py`
+# pendant l'import de `scenario.py` (chargement des scénarios externes), et
+# `translations` importe `scenario`. Le miroir anglais arrive donc par paramètre
+# (`scenario_en`), et l'import ne se fait qu'aux points d'entrée en ligne de commande.
 
 RACINE = Path(__file__).parent
 
@@ -171,6 +175,8 @@ def _situer(cle, sid):
 def valider_bestiaire(rapport: Rapport) -> None:
     """Le bestiaire n'est pas un graphe, mais il porte la règle des tells : une
     créature à finisher dont l'intro ne télégraphie rien rend la faille indevinable."""
+    import translations
+
     fiches = {"fr": BESTIARY, "en": translations.BESTIARY_EN}
     for enemy_key, fiche in BESTIARY.items():
         if not fiche.get("finisher"):
@@ -211,7 +217,7 @@ def valider_bestiaire(rapport: Rapport) -> None:
             rapport.avertissement("bestiaire", enemy_key, "fiche jamais utilisée par un scénario.")
 
 
-def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport) -> None:
+def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport, scene_en: dict = None) -> None:
     type_scene = sc.get("type")
     if type_scene not in CHAMPS_AUTORISES:
         rapport.erreur(cle, sid, f"type de scène inconnu : « {type_scene} ».")
@@ -235,7 +241,7 @@ def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport) -> N
     if type_scene == "narrative":
         valider_narrative(cle, sid, sc, rapport)
     elif type_scene == "combat":
-        valider_combat(cle, sid, sc, rapport)
+        valider_combat(cle, sid, sc, rapport, scene_en)
     elif type_scene == "rest":
         fraction = sc.get("restore_fraction", 0.5)
         if not isinstance(fraction, (int, float)) or not 0 < fraction <= 1:
@@ -302,7 +308,7 @@ def valider_narrative(cle, sid, sc, rapport) -> None:
             rapport.avertissement(cle, sid, "`penalty.resource` est ignoré : une pénalité coûte toujours des PV.")
 
 
-def valider_combat(cle, sid, sc, rapport) -> None:
+def valider_combat(cle, sid, sc, rapport, scene_en=None) -> None:
     enemy_key = sc.get("enemy_key")
     if enemy_key is None:
         rapport.avertissement(cle, sid, "pas d'`enemy_key` : l'ennemi sera tiré au hasard dans le bestiaire.")
@@ -313,7 +319,7 @@ def valider_combat(cle, sid, sc, rapport) -> None:
     if not BESTIARY[enemy_key].get("finisher"):
         return
 
-    for lang, override in _overrides(cle, sid, sc):
+    for lang, override in _overrides(sc, scene_en):
         if not _porte_un_tell(override, enemy_key, lang):
             rapport.erreur(
                 cle, f"{sid} [{lang}]",
@@ -323,17 +329,14 @@ def valider_combat(cle, sid, sc, rapport) -> None:
             )
 
 
-def _overrides(cle, sid, sc):
+def _overrides(sc, scene_en):
     """Les `intro_override` d'une scène de combat, langue par langue — le miroir
     anglais compte autant que le français, c'est même lui que voit une partie par
     défaut. Un miroir absent n'est pas signalé ici : c'est le test de complétude de
     translations.py qui en a la charge."""
     if sc.get("intro_override"):
         yield "fr", sc["intro_override"]
-    scene_en = (
-        translations.SCENARIOS_EN.get(cle, {}).get("scenes", {}).get(sid, {})
-    )
-    if scene_en.get("intro_override"):
+    if (scene_en or {}).get("intro_override"):
         yield "en", scene_en["intro_override"]
 
 
@@ -481,7 +484,12 @@ def valider_fichiers(cle: str, scn: dict, rapport: Rapport) -> None:
         rapport.avertissement(cle, "", f"fiche de référence absente : {fiche.relative_to(RACINE)} (voir docs/scenarios/README.md).")
 
 
-def valider_scenario(cle: str, scn: dict, rapport: Rapport, verbeux: bool = False) -> None:
+def valider_scenario(cle: str, scn: dict, rapport: Rapport, verbeux: bool = False,
+                     fichiers: bool = True, scenario_en: dict = None) -> None:
+    """Valide un scénario — celui du code comme un candidat qui n'est pas encore
+    chargé (`scenario_md.py` s'en sert sur un fichier en cours de lecture). `fichiers`
+    couvre la vignette et la fiche de référence, hors sujet pour une contribution ;
+    `scenario_en` est le miroir anglais, passé plutôt qu'importé (voir l'en-tête)."""
     inconnus = set(scn) - CHAMPS_SCENARIO
     if inconnus:
         rapport.erreur(cle, "", f"champ(s) de scénario inconnu(s) : {', '.join(sorted(inconnus))}.")
@@ -505,14 +513,16 @@ def valider_scenario(cle: str, scn: dict, rapport: Rapport, verbeux: bool = Fals
     if collisions:
         rapport.erreur(cle, "", f"id(s) de scène en collision avec une fin de scénario : {', '.join(sorted(collisions))}.")
 
+    scenes_en = (scenario_en or {}).get("scenes", {})
     for sid in sorted(scenes):
         if verbeux:
             print(f"    · {sid} ({scenes[sid].get('type')})")
-        valider_scene(cle, sid, scenes[sid], ids, rapport)
+        valider_scene(cle, sid, scenes[sid], ids, rapport, scenes_en.get(sid))
 
     valider_atteignabilite(cle, scn, rapport)
     valider_objets(cle, scn, rapport)
-    valider_fichiers(cle, scn, rapport)
+    if fichiers:
+        valider_fichiers(cle, scn, rapport)
 
 
 def valider_objets_globaux(rapport: Rapport) -> None:
@@ -545,13 +555,20 @@ def main_validation() -> int:
         valider_bestiaire(rapport)
         valider_objets_globaux(rapport)
 
+    import translations  # ici seulement : voir la note d'import en tête de module
+
+    externes = getattr(scenario, "SCENARIOS_EXTERNES", set())
     total_scenes = 0
     for cle in cles:
         scn = scenario.SCENARIOS[cle]
         nb = len(scn.get("scenes") or {})
         total_scenes += nb
-        print(f"  {cle} — {nb} scènes")
-        valider_scenario(cle, scn, rapport, verbeux=args.verbeux)
+        origine = " (fichier)" if cle in externes else ""
+        print(f"  {cle} — {nb} scènes{origine}")
+        # Un scénario venu d'un fichier n'a ni vignette ni fiche de référence à fournir.
+        valider_scenario(cle, scn, rapport, verbeux=args.verbeux,
+                         fichiers=cle not in externes,
+                         scenario_en=translations.SCENARIOS_EN.get(cle))
 
     print(f"\n{'=' * 76}")
     print(f"{len(cles)} scénario(s), {total_scenes} scènes — "

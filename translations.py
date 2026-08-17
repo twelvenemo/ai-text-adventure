@@ -24,7 +24,7 @@ import copy
 import sys
 
 from bestiaire import BESTIARY
-from scenario import ITEMS, SCENARIOS, TONES
+from scenario import ITEMS, SCENARIOS, SCENARIOS_EXTERNES_EN, TONES
 
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = ("en", "fr")
@@ -2338,6 +2338,12 @@ SCENARIOS_EN = {
         },
     },
 }
+
+
+# Miroirs anglais des scénarios écrits dans un fichier (scenarios/*.md, §1.1ter) :
+# l'anglais y est OBLIGATOIRE, ces scénarios passent donc le test de complétude
+# ci-dessous comme ceux du cœur, sans exception à écrire.
+SCENARIOS_EN.update(SCENARIOS_EXTERNES_EN)
 
 
 # ─── Localisation à l'exécution ───────────────────────────────────────────────

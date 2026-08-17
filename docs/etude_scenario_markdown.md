@@ -196,11 +196,30 @@ complétude de `translations.py`.
 | Lot | Contenu | Poids |
 |---|---|---|
 | **0. Prérequis** | ~~Versionner le contrôle de graphe (`valider_scenarios.py`)~~ **fait le 2026-08-17** | petit — et utile seul |
-| **1. Lecture seule** | `scenario_md.py` : analyseur hybride + chargement de `scenarios/*.md`, scènes uniquement, ennemis pris parmi les existants | moyen |
-| **2. Validation** | Messages d'erreur pédagogiques, réutilisant le lot 0 ; refus propre au démarrage plutôt que `KeyError` en partie | moyen — **le cœur de la valeur** |
+| **1. Lecture seule** | ~~`scenario_md.py` : analyseur + chargement de `scenarios/*.md`~~ **fait le 2026-08-17** | moyen |
+| **2. Validation** | ~~Messages d'erreur pédagogiques, réutilisant le lot 0~~ **fait le 2026-08-17** | moyen — **le cœur de la valeur** |
 | **3. Ennemis** | Section bestiaire dans le fichier, validation des stats et du tell de finisher | moyen |
-| **4. Langue** | Anglais facultatif avec repli, ou section de traduction | petit une fois la décision prise |
+| **4. Langue** | ~~Anglais facultatif avec repli, ou section de traduction~~ **tranché le 2026-08-17 : obligatoire**, miroir intégré au format | fait |
 | **5. Confort** | Modèle commenté, documentation d'auteur, conversion d'un scénario existant en `.md` comme exemple de référence | petit |
+
+
+> **Fait les 2026-08-17 (lots 1, 2 et 4) : `scenario_md.py`.** Trois écarts par rapport
+> à ce qui est écrit ci-dessus, tous documentés au §1.1ter de REGLES_JEU.md :
+>
+> 1. **Pas de YAML.** La mécanique s'est révélée trop pauvre (scalaires, listes plates,
+>    dictionnaires plats) pour justifier une dépendance. L'analyseur maison donne des
+>    messages **situés** — ce que la bibliothèque ne sait pas faire — et lit la valeur
+>    d'une clé telle quelle, ce qui supprime le piège du deux-points dans la prose. La
+>    réserve du §4.5 sur `yaml.safe_load` tombe avec lui.
+> 2. **L'anglais est obligatoire** (décision de Cédric) : c'est la voie 2 du §4.1, pas
+>    la voie 1 recommandée ici. Le coût annoncé reste vrai ; la contrepartie est que les
+>    contributions passent le test de complétude sans exception à écrire.
+> 3. **Le test de vérité du §6 a été passé en mieux** : ce ne sont pas *La Ruse du
+>    Gobelin* mais **les huit scénarios** qui s'exportent et se relisent à l'identique,
+>    dans les deux langues. Et le modèle annoté a été écrit **à la main** — c'est lui,
+>    pas l'aller-retour, qui a trouvé les deux manques du format.
+>
+> **Reste du chantier** : lot 3 (bestiaire déclaré), lot 5 (confort), lots 6-8 (web).
 
 **Test de vérité du chantier** : convertir *La Ruse du Gobelin* (9 scènes, le plus
 simple) en `.md` et vérifier qu'il se joue exactement pareil. Si la conversion est
