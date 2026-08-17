@@ -357,6 +357,14 @@ Et, depuis l'ajout de la variante web (§7), une troisième :
 | 4 | **3 à 5** | Ennemis déclarés, langue, confort — au vu de l'usage réel |
 | 5 | **8 — éditeur par formulaires** | À ne décider que si la saisie du Markdown se révèle être le frein |
 
+> **Ordre réellement suivi** (2026-08-17) : 0, puis 1 + 2 + 4 (l'anglais tranché
+> obligatoire dès le départ), puis **3 avant les lots web**. L'ordre recommandé ci-dessus
+> plaçait l'éditeur avant les ennemis ; c'est la seconde décision — « accepte-t-on que
+> l'application écrive sur le disque ? » — qui restant ouverte a fait passer le lot 3
+> devant. Sans regret : c'est le lot qui a révélé que la règle du tell (§1.7bis) n'était
+> pas portable hors du code, et un éditeur écrit avant lui aurait produit des scénarios
+> aux monstres indevinables.
+
 **Deux décisions pour Cédric**, dans cet ordre :
 
 1. **L'anglais est-il obligatoire pour un scénario externe ?** C'est ce qui structure le

@@ -18,6 +18,12 @@ transitions, objets et embranchements.
 > deux langues, vignette et fiche présentes). À jouer après toute retouche de scénario,
 > avant `python3 translations.py` : il attrape en une seconde ce qui casserait en partie.
 >
+> **Un scénario écrit dans un fichier (2026-08-17, REGLES_JEU.md §1.1ter) n'a pas de
+> fiche ici** : le `.md` de `scenarios/` est à la fois la source et sa propre référence —
+> il porte ses commentaires (`>`), ses créatures (`## enemy:`) et se contrôle d'une
+> commande (`python3 scenario_md.py`). Ces fiches documentent les scénarios de
+> `scenario.py`, dont le contenu n'est lisible que dans du code Python.
+>
 > **Depuis les tons fixes (2026-07-31)** : chaque scénario déclare un `"tone"`
 > (REGLES_JEU.md §1.14ter) — `scenario.py` refuse de se charger si le ton est manquant
 > ou inconnu. Le ton doit tenir **dans les textes eux-mêmes** (scènes, `intro_override`,
