@@ -24,7 +24,7 @@ import copy
 import sys
 
 from bestiaire import BESTIARY
-from scenario import ITEMS, SCENARIOS, SCENARIOS_EXTERNES_EN, TONES
+from scenario import BESTIAIRE_EXTERNE_EN, ITEMS, SCENARIOS, SCENARIOS_EXTERNES_EN, TONES
 
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = ("en", "fr")
@@ -2344,6 +2344,10 @@ SCENARIOS_EN = {
 # l'anglais y est OBLIGATOIRE, ces scénarios passent donc le test de complétude
 # ci-dessous comme ceux du cœur, sans exception à écrire.
 SCENARIOS_EN.update(SCENARIOS_EXTERNES_EN)
+
+# Idem pour les créatures que ces fichiers amènent (lot 3) : leur miroir rejoint le
+# bestiaire anglais, et `localize_enemy` les traduit sans savoir d'où elles viennent.
+BESTIARY_EN.update(BESTIAIRE_EXTERNE_EN)
 
 
 # ─── Localisation à l'exécution ───────────────────────────────────────────────

@@ -115,24 +115,28 @@ outcome_hint_en: The watchman accepts the refusal without a word, as one answer 
 
 > Une scène « combat » n'a pas de texte : la prose qu'on écrit dessous EST son
 > « intro_override », le texte lu quand l'affrontement s'engage. Attention (§1.7bis) :
-> il DOIT reprendre le tell de la créature — ici la corde de chanvre du fossoyeur, sans
-> laquelle sa mise à mort cachée devient indevinable. `valider_scenarios.py` le vérifie.
+> il DOIT reprendre le tell de la créature — ici la chaîne du seau, sans laquelle la
+> mise à mort cachée du noyé devient indevinable. `valider_scenarios.py` le vérifie.
+>
+> « enemy_key » désigne soit l'une des 18 créatures de `bestiaire.py`, soit une
+> créature que ce fichier déclare lui-même — c'est le cas ici (tout en bas).
 
 ## scene: le_noye
 type: combat
-enemy_key: fossoyeur_pendu
+enemy_key: noye_du_puits
 transitions: {victory: epilogue_combat, flee: END_FLEE}
 
 L'eau noire se soulève d'un coup : le veilleur n'était pas seul à attendre au fond du
-puits. Le fossoyeur pendu se redresse dans les remous, sa pelle serrée comme une arme,
-et la corde de chanvre qui l'a étranglé pend toujours à son cou — sa main libre la
-ramène contre sa poitrine sitôt que vous approchez.
+puits. Le noyé se redresse dans les remous, la chaîne du seau enroulée en trois tours
+autour de son avant-bras, et le crochet qui pend au bout siffle en fendant l'air —
+puis il ramène la chaîne contre lui sitôt que vous approchez, comme on protège un
+bien.
 
 -- en --
 The black water heaves: the watchman was not the only one waiting at the bottom of the
-well. The hanged gravedigger rises out of the swell, his shovel gripped like a weapon,
-and the hemp rope that strangled him still hangs at his neck — his free hand draws it
-back against his chest the moment you come near.
+well. The drowned man rises out of the swell, the bucket chain wound three times around
+his forearm, the hook at its end whistling as it cuts the air — then he draws the chain
+back against himself the moment you come near, the way a man guards something precious.
 
 > Deux épilogues, et c'est l'invariant du modèle du pont : la voie intelligente doit
 > valoir mieux que la victoire par les armes. Ici, une parole de sagesse (§1.9ter) —
@@ -165,7 +169,77 @@ aurait dit si vous l'aviez écouté jusqu'au bout — et cette question-là vous
 loin que Sombreloire.
 
 -- en --
-The gravedigger falls back into the black water, and the well becomes a well again. You
+The drowned man falls back into the black water, and the well becomes a well again. You
 climb the rope to the empty square, your throat still dry, never knowing what the
 watchman would have said had you heard him out — and that question will follow you
 further than Sombreloire.
+
+> ─────────────────────────────────────────────────────────────────────────────
+> Les créatures que ce fichier amène. Une section « ## enemy: <clé> » est une fiche
+> de bestiaire complète : les mêmes champs que `bestiaire.py`, aucun code à toucher.
+> Sa prose est l'INTRO de la créature (ce que le joueur lit quand elle surgit), et le
+> bloc « -- personality -- » sa personnalité, qui guide le modèle pendant le combat.
+>
+> Repères d'équilibrage (le joueur a 100 PV) : gobelin éclaireur 60 PV / 9-15 de
+> dégâts, gardien du pont 200 PV / 24-36. « weakness » et « strength » sont cachées :
+> le joueur les découvre en observant ce qui porte. Un boss se passe de mise à mort —
+> sa voie intelligente à lui, c'est l'énigme.
+
+## enemy: noye_du_puits
+name: Noyé du puits
+name_en: Drowned man of the well
+max_hp: 105
+max_stamina: 55
+max_magic: 15
+attack: [13, 21]
+weakness: ENDURANCE
+strength: MAGIE
+
+Un homme se dresse dans l'eau noire, gonflé et blanc, la chaîne du seau enroulée en
+trois tours autour de son avant-bras. Le crochet du bout traîne à la surface derrière
+lui comme une queue.
+
+-- en --
+A man rises from the black water, swollen and white, the bucket chain wound three times
+around his forearm. The hook at its end trails on the surface behind him like a tail.
+
+-- personality --
+muet et obstiné — ne parle pas, ne menace pas, avance simplement d'un pas à chaque fois
+qu'on recule ; frappe du crochet à bout de chaîne, en arcs lourds et lents ; ramène la
+chaîne contre sa poitrine et s'écarte du bord du puits dès qu'on approche trop près
+d'elle.
+
+-- en --
+mute and dogged — does not speak, does not threaten, simply takes one step forward each
+time you give ground; strikes with the hook at the end of the chain, in slow heavy arcs;
+draws the chain against his chest and edges away from the well shaft whenever anyone
+comes too close to it.
+
+> Une mise à mort cachée (§1.7bis) : une faille intrinsèque qui abat la créature sur le
+> coup, sans jet de dé, à tout moment du combat — la connaissance EST la récompense.
+> « tell » liste les mots qui la trahissent : ils DOIVENT apparaître dans l'intro et la
+> personnalité ci-dessus, et dans le texte de toute scène de combat qui la met en jeu.
+> C'est vérifié, dans les deux langues — sans quoi la faille serait du guess-the-verb.
+
+### finisher: precipiter_la_chaine
+tell: [chaine, seau, crochet]
+tell_en: [chain, bucket, hook]
+
+décrocher, pousser ou faire filer dans le puits le seau ou la chaîne qu'il tient
+enroulée à son bras — l'action doit envoyer la chaîne vers le fond ; s'emparer de la
+chaîne ou tirer dessus vers soi ne suffit pas.
+
+-- en --
+unhooking, shoving or letting the bucket or the chain he keeps wound around his arm run
+down the well — the action must send the chain to the bottom; grabbing the chain or
+pulling it towards yourself is not enough.
+
+-- victory_hint --
+Le seau bascule dans le noir et la chaîne file en sifflant : les trois tours se serrent
+d'un coup autour du bras du noyé, qui est emporté sous l'eau sans un cri. La chaîne se
+tend, vibre longuement, puis plus rien ne remonte.
+
+-- en --
+The bucket tips into the dark and the chain runs out hissing: the three coils snap tight
+around the drowned man's arm, and he is dragged under without a cry. The chain pulls
+taut, hums for a long moment, and nothing comes back up.

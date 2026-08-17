@@ -198,7 +198,7 @@ complétude de `translations.py`.
 | **0. Prérequis** | ~~Versionner le contrôle de graphe (`valider_scenarios.py`)~~ **fait le 2026-08-17** | petit — et utile seul |
 | **1. Lecture seule** | ~~`scenario_md.py` : analyseur + chargement de `scenarios/*.md`~~ **fait le 2026-08-17** | moyen |
 | **2. Validation** | ~~Messages d'erreur pédagogiques, réutilisant le lot 0~~ **fait le 2026-08-17** | moyen — **le cœur de la valeur** |
-| **3. Ennemis** | Section bestiaire dans le fichier, validation des stats et du tell de finisher | moyen |
+| **3. Ennemis** | ~~Section bestiaire dans le fichier, validation des stats et du tell de finisher~~ **fait le 2026-08-17** | moyen |
 | **4. Langue** | ~~Anglais facultatif avec repli, ou section de traduction~~ **tranché le 2026-08-17 : obligatoire**, miroir intégré au format | fait |
 | **5. Confort** | Modèle commenté, documentation d'auteur, conversion d'un scénario existant en `.md` comme exemple de référence | petit |
 
@@ -219,7 +219,17 @@ complétude de `translations.py`.
 >    dans les deux langues. Et le modèle annoté a été écrit **à la main** — c'est lui,
 >    pas l'aller-retour, qui a trouvé les deux manques du format.
 >
-> **Reste du chantier** : lot 3 (bestiaire déclaré), lot 5 (confort), lots 6-8 (web).
+> **Fait le 2026-08-17 (lot 3) : les créatures.** C'est bien la première option du §4.2
+> qui a été retenue — le fichier déclare ses ennemis. Le piège annoncé à la fin de ce
+> même §4.2 (« un ennemi avec `finisher` doit porter son tell […] c'est une règle qu'un
+> contributeur ignorera ») s'est révélé être **le cœur du lot** : la règle n'était
+> vérifiable que par une table du code, où une créature contribuée ne peut pas
+> s'inscrire. Le tell est donc devenu une **donnée de la fiche** (`tell` / `tell_en`).
+> Le format a gagné une seule chose au passage, des **blocs de prose nommés**
+> (`-- personality --`) : la personnalité et le récit d'une mise à mort font plusieurs
+> lignes, et les écrire en valeur de champ indentée aurait piégé le contributeur.
+>
+> **Reste du chantier** : lot 5 (confort), lots 6-8 (web).
 
 **Test de vérité du chantier** : convertir *La Ruse du Gobelin* (9 scènes, le plus
 simple) en `.md` et vérifier qu'il se joue exactement pareil. Si la conversion est

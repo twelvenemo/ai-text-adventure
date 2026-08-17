@@ -112,7 +112,33 @@ Les noms de champs sont **exactement ceux de `scenario.py`** : le contributeur l
 
 **Un fichier invalide n'empêche jamais le jeu de démarrer** : il est écarté, bruyamment, sur la sortie d'erreur, et les autres scénarios se chargent. Un contributeur ne casse pas le jeu des autres. Deux gardes de sûreté : la clé est contrainte à `[a-z0-9_]+` (elle sert de nom de dossier pour la vignette — sans quoi `../../` écrirait hors du dossier prévu le jour où un éditeur écrira des fichiers, étude §7.3), et **un fichier ne peut pas prendre la place d'un scénario du cœur** (un `.md` portant la clé `lembuscade_du_pont` est écarté, le pont reste intact).
 
-**Ce qu'un fichier ne peut pas encore faire** : créer une créature (`enemy_key` doit désigner l'une des 18 fiches de `bestiaire.py`) ni un objet (`gives_item` se limite à `scenario.ITEMS`). C'est le lot suivant du chantier.
+**Un fichier amène ses propres créatures** (lot 3, 2026-08-17). Une section `## enemy: <clé>` est une fiche de bestiaire complète — les mêmes champs que `bestiaire.py`, aucun code à toucher : elle rejoint `BESTIARY` au chargement, et `make_enemy`, le combat et `localize_enemy` l'instancient par le chemin des autres, sans rien savoir de son origine. Un scénario d'horreur qui ne pouvait pas créer son monstre était bridé ; il ne l'est plus.
+
+```markdown
+## enemy: noye_du_puits
+max_hp: 105
+attack: [13, 21]
+weakness: ENDURANCE
+
+Un homme se dresse dans l'eau noire, la chaîne du seau enroulée à son avant-bras. (intro)
+
+-- personality --
+muet et obstiné — ne parle pas, avance d'un pas chaque fois qu'on recule…
+
+### finisher: precipiter_la_chaine
+tell: [chaine, seau, crochet]
+
+faire filer dans le puits la chaîne qu'il tient enroulée à son bras (description)
+```
+
+Deux points de conception :
+
+- **La prose longue reste de la prose.** `personality`, la description d'une mise à mort et son récit de victoire sont des textes de plusieurs lignes : ils s'écrivent dans des **blocs nommés** (`-- personality --`, `-- victory_hint --`) plutôt qu'en valeur de champ indentée, et `-- en --` bascule la langue à l'intérieur du bloc courant.
+- **Le `tell` devient une donnée.** La règle §1.7bis (l'indice de la faille vit dans l'intro) n'était vérifiable que grâce à une table du code (`valider_scenarios.TELLS`), où une créature contribuée ne peut pas s'inscrire. Une fiche de fichier **porte donc ses mots de tell**, dans les deux langues, et le contrôle les cherche dans son intro (erreur), sa personnalité (avertissement) et le texte de toute scène de combat qui la met en jeu (erreur). C'est le contrôle qui rend la contribution possible : un contributeur ignore cette règle, et sans elle sa mise à mort cachée devient du guess-the-verb.
+
+Les stats sont validées comme le reste : entiers, fourchette d'attaque ordonnée, `weakness`/`strength` prises dans les deux ressources et distinctes, plus un **avertissement d'équilibrage** hors des repères mesurés du jeu (50–220 PV, 5–40 de dégâts par riposte — le joueur a 100 PV). Une clé de créature est unique dans tout le jeu : une fiche de fichier ne remplace jamais une fiche de `bestiaire.py`, et deux fichiers ne peuvent pas déclarer la même.
+
+**Ce qu'un fichier ne peut toujours pas faire** : créer un objet (`gives_item` se limite à `scenario.ITEMS`).
 
 ### 1.2 Jauges (joueur et ennemis)
 
@@ -1092,3 +1118,15 @@ Idempotence : si `gives_item` désigne un objet déjà possédé (ex : refouille
 - **Deux gardes de sûreté**, à titre préventif puisque rien n'écrit encore de fichier : la clé est contrainte à `[a-z0-9_]+` (elle sert de nom de dossier — la traversée de chemin du §7.3 de l'étude), et **un fichier ne peut pas remplacer un scénario du cœur** (un `.md` portant la clé `lembuscade_du_pont` est écarté, le pont reste intact).
 - **Un fichier invalide n'est jamais fatal** : il est écarté avec un message sur la sortie d'erreur, le jeu démarre avec les autres scénarios. Un contributeur ne casse pas le jeu des autres — et le contrôle complet reste à une commande, `python3 scenario_md.py`.
 - **Vérifié de bout en bout** : copié dans `scenarios/`, l'exemple apparaît au menu web dans les deux langues, son absence de vignette est déjà gérée (`static_url_if_exists`), le graphe et la complétude des traductions restent verts à 9 scénarios. Le fichier est ensuite ressorti du dossier chargé : le menu du jeu reste **curé à huit scénarios**, l'exemple est à un `cp` d'être jouable.
+
+### 2026-08-17 — Un fichier de scénario amène ses créatures (§1.1ter, lot 3)
+- **Lot 3 du chantier Markdown** : une section `## enemy: <clé>` déclare une fiche de bestiaire complète, `### finisher: <id>` sa mise à mort cachée. Les fiches rejoignent `BESTIARY` au chargement (`bestiaire.BESTIARY.update`), leur miroir rejoint `BESTIARY_EN` : `make_enemy`, le combat, `localize_enemy` et la sérialisation de session **n'ont pas bougé d'une ligne**. Comme au lot 1, le point d'accroche était déjà là — une table consommée comme un dict ordinaire.
+- **Le vrai sujet du lot n'était pas les stats, c'était le tell.** La règle §1.7bis (l'indice de la faille vit dans l'`intro`) n'était vérifiable que grâce à la table `TELLS` de `valider_scenarios.py`, où une créature contribuée ne peut pas s'inscrire. Le tell est donc devenu une **donnée de la fiche** (`tell` / `tell_en`), et `mots_du_tell()` lit la fiche d'abord, la table ensuite : les créatures du code gardent leur table, les créatures de fichier portent la leur, et le contrôle est le même pour les deux — intro (erreur), personnalité (avertissement), `intro_override` de toute scène de combat qui les met en jeu (erreur), **dans les deux langues**. Sans cette pièce, le lot livrait un moyen de créer des monstres indevinables.
+- **La prose longue reste de la prose.** `personality`, la description d'une mise à mort et son récit de victoire font trois à cinq lignes chacun : les écrire en valeur de champ aurait imposé une indentation de continuation — exactement le genre de piège qui fait échouer un contributeur. Le format gagne donc des **blocs de prose nommés** (`-- personality --`, `-- victory_hint --`), `-- en --` basculant la langue à l'intérieur du bloc courant. Une seule règle de grammaire en plus, et la mécanique reste à des champs courts.
+- **Test de vérité étendu aux 18 fiches du bestiaire** : chacune s'exporte dans le format, se relit et revient identique, tell compris (`--test`, désormais 8 scénarios + 18 créatures). Il a trouvé un vrai trou immédiatement — une fourchette d'attaque est un **tuple**, que l'export rendait `attack: (13, 21)` et qui se relisait comme une chaîne de caractères. Un scénario contribué aurait planté au premier coup porté.
+- **Validation des stats** : entiers, fourchette ordonnée, `weakness`/`strength` prises dans les deux ressources et **distinctes** (à valeurs égales, la faiblesse l'emporte et la force ne sert jamais), champs inconnus refusés. Plus un **avertissement d'équilibrage** hors des repères mesurés du jeu (50–220 PV, 5–40 de dégâts) : ce n'est pas une faute, la simulation reste juge, mais un contributeur qui écrit 900 PV doit l'apprendre avant de servir. Les avertissements sont désormais **affichés** par `python3 scenario_md.py` (ils étaient collectés et jetés).
+- **Banc d'injection : 24 fautes plausibles, 24/24 détectées et situées** — stat non entière, faiblesse inconnue, faiblesse égale à la force, fourchette inversée, champ obligatoire manquant, miroir anglais oublié (nom, intro, récit de victoire), bloc de prose mal nommé, tell absent, tell introuvable dans l'intro puis dans la personnalité, `intro_override` qui perd le tell, `enemy_key` mal orthographiée, créature du jeu écrasée, créature déclarée deux fois, mise à mort orpheline, deux mises à mort. Un affinage en est sorti : quand le tell manque, la scène de combat **se tait** — c'est la fiche qui est en faute, et elle le dit déjà.
+- **Défaut trouvé par le test, réparé : le chargement n'était pas rejouable.** Un second `charger_dossier()` voyait dans `BESTIARY` les créatures qu'il venait lui-même d'y mettre et écartait tous les fichiers, en se prenant pour le cœur du jeu. Les références sont maintenant figées à la source (`bestiaire.BESTIAIRE_DU_CODE`, `scenario.SCENARIOS_DU_CODE`). Sans conséquence aujourd'hui — l'import ne charge qu'une fois — mais un module web qui rechargerait le dossier (lots 6-7) serait tombé dessus immédiatement.
+- **La confusion la plus naturelle du format reçoit sa réponse** : un contributeur écrit `description:` ou `personality:` comme un champ (c'est un texte, il ressemble à un champ). Le message ne dit plus seulement « champ inconnu », il dit **où l'écrire** — sous la ligne vide pour la prose principale, sous `-- personality --` pour un bloc.
+- **Deux clés uniques dans tout le jeu** : une fiche de fichier ne remplace jamais une fiche de `bestiaire.py`, et deux fichiers ne peuvent pas déclarer la même créature (le second est écarté). Un scénario écarté emporte ses créatures avec lui — une fiche orpheline resterait sinon au bestiaire sans qu'aucun scénario ne l'utilise.
+- **Le modèle annoté sert de démonstration** : *Le Puits des Murmures* ne combat plus le fossoyeur pendu emprunté au cœur mais **son propre noyé** (105 PV, mise à mort : précipiter dans le puits la chaîne du seau qu'il tient enroulée au bras — le tell est dans son intro, sa personnalité et le texte du combat). Vérifié de bout en bout, fichier déposé dans `scenarios/` : menu, démarrage, entrée en combat sous son nom et ses PV **en français et en anglais**, mise à mort déterministe, complétude des traductions verte — 24 contrôles.

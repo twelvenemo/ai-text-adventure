@@ -11,10 +11,14 @@ s'affiche pas au menu tant qu'il reste dans `exemples/` — copiez-le ici pour l
 ```bash
 python3 scenario_md.py                       # valide vos fichiers, dit où ça cloche
 python3 scenario_md.py --exporter lembuscade_du_pont > mon_scenario.md
+python3 scenario_md.py --exporter lembuscade_du_pont --avec-ennemis   # fiches comprises
+python3 scenario_md.py --exporter-ennemi troll_des_cavernes           # une fiche seule
 ```
 
 Partir d'un scénario existant avec `--exporter` est souvent plus rapide que la page
-blanche : les huit scénarios du jeu s'exportent dans ce format sans rien perdre.
+blanche : les huit scénarios du jeu et les dix-huit créatures du bestiaire s'exportent
+dans ce format sans rien perdre. Une fiche ainsi exportée est **à renommer** — sa clé
+appartient déjà au jeu.
 
 ## La seule règle à retenir
 
@@ -78,8 +82,9 @@ Champs utiles selon le type :
   de la méthode, `chance` simule un jet de dé), `reward: {resource: stamina, amount: 15}`,
   `penalty: {amount: 12}`.
 - `rest` : `restore_fraction: 0.5`.
-- `combat` : `enemy_key`. **La prose d'un combat est son texte d'introduction** — et elle
-  doit reprendre le *tell* de la créature (voir plus bas).
+- `combat` : `enemy_key` — une créature de `bestiaire.py` ou l'une des vôtres (voir plus
+  bas). **La prose d'un combat est son texte d'introduction** — et elle doit reprendre le
+  *tell* de la créature.
 - `enigme` : `max_attempts`, `no_match_hint`, `failure_hint`, `riddle_master`,
   `solution_words` (voir plus bas).
 
@@ -112,6 +117,74 @@ Une énigme à essais limités déclare `max_attempts: 3` **et** l'issue réserv
 solution : ils sont interdits dans la narration d'une tentative **ratée**, même si le
 narrateur les a sur le bout de la langue.
 
+## Vos propres créatures
+
+`enemy_key` peut désigner l'une des 18 fiches de `bestiaire.py` — ou une créature que
+votre fichier déclare lui-même :
+
+```markdown
+## enemy: noye_du_puits
+name: Noyé du puits
+name_en: Drowned man of the well
+max_hp: 105
+max_stamina: 55
+max_magic: 15
+attack: [13, 21]
+weakness: ENDURANCE
+strength: MAGIE
+
+Un homme se dresse dans l'eau noire, la chaîne du seau enroulée à son avant-bras.
+
+-- en --
+A man rises from the black water, the bucket chain wound around his forearm.
+
+-- personality --
+muet et obstiné — ne parle pas, avance d'un pas chaque fois qu'on recule…
+
+-- en --
+mute and dogged — does not speak, takes one step forward each time you give ground…
+```
+
+La prose d'une créature est son **intro** (ce que le joueur lit quand elle surgit) ; le
+bloc `-- personality --` sa **personnalité**, qui guide le modèle pendant le combat.
+Un bloc `-- <champ> --` ouvre le texte d'un autre champ, et `-- en --` bascule en
+anglais à l'intérieur du bloc courant.
+
+- **`weakness` / `strength`** valent `ENDURANCE` ou `MAGIE`, et doivent différer : ce
+  sont les deux ressources de combat, cachées au joueur, qui les découvre en observant
+  ce qui porte.
+- **Repères d'équilibrage** (le joueur a 100 PV) : gobelin éclaireur 60 PV et 9-15 de
+  dégâts par riposte, gardien du pont 200 PV et 24-36. Hors de 50–220 PV, un
+  avertissement vous le signale — ce n'est pas un refus, mais à vérifier avant de servir.
+- **La clé est unique dans tout le jeu** : une fiche de fichier ne remplace jamais une
+  fiche de `bestiaire.py`, et deux fichiers ne peuvent pas déclarer la même créature.
+
+Une créature non-boss mérite sa **mise à mort cachée** — une faille qui l'abat sur le
+coup, sans jet de dé, à tout moment du combat :
+
+```markdown
+### finisher: precipiter_la_chaine
+tell: [chaine, seau, crochet]
+tell_en: [chain, bucket, hook]
+
+faire filer dans le puits la chaîne qu'il tient enroulée à son bras — l'action doit
+envoyer la chaîne vers le fond ; tirer dessus vers soi ne suffit pas.
+
+-- en --
+letting the chain he keeps wound around his arm run down the well — the action must
+send the chain to the bottom; pulling it towards yourself is not enough.
+
+-- victory_hint --
+Le seau bascule dans le noir et la chaîne file en sifflant…
+
+-- en --
+The bucket tips into the dark and the chain runs out hissing…
+```
+
+La **description** sert au modèle à reconnaître l'intention du joueur (elle n'est jamais
+montrée) ; le **`victory_hint`** est ce que le joueur lit quand ça marche. Un boss se
+passe de mise à mort : sa voie intelligente à lui, c'est l'énigme.
+
 ## Deux règles de conception qui sont vérifiées
 
 **Le tell des créatures.** Chaque créature non-boss a une mise à mort cachée, qu'un
@@ -121,13 +194,16 @@ approche). Comme la prose d'un combat remplace l'intro d'origine, **elle doit re
 ce tell** — sans quoi la faille devient indevinable. C'est vérifié, dans les deux
 langues.
 
+C'est à ça que sert `tell` : les mots qui trahissent la faille. Ils doivent apparaître
+dans l'intro de la créature, dans sa personnalité, et dans le texte de toute scène de
+combat qui la met en jeu. Les accents et la casse n'ont pas d'importance
+(`tell: [chaine]` reconnaît « chaîne »).
+
 **Un scénario doit pouvoir être gagné.** Toute scène doit être atteignable depuis le
 départ, et au moins un chemin doit mener à `END_VICTORY`.
 
 ## Ce qu'un fichier ne peut pas encore faire
 
-- **Créer une créature** : `enemy_key` doit désigner l'une des 18 fiches existantes
-  (`bestiaire.py`). Un bestiaire déclaré dans le fichier est le lot suivant du chantier.
 - **Créer un objet** : `gives_item` se limite aux objets de `scenario.ITEMS`.
 - **Choisir sa vignette** : le menu affiche `static/images/<key>/<start>.jpg` si le
   fichier existe (1920×1080), et rien sinon — un scénario sans image s'affiche

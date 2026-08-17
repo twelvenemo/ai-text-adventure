@@ -2398,26 +2398,41 @@ for _key, _scen in SCENARIOS.items():
 # ligne, scène), est `python3 scenario_md.py`.
 from scenario_md import charger_dossier as _charger_dossier  # noqa: E402
 
-_externes, SCENARIOS_EXTERNES_EN, _anomalies = _charger_dossier()
+# Les scénarios écrits ICI, figés avant le chargement : c'est à eux que se compare un
+# fichier, jamais à `SCENARIOS` qui s'enrichit juste après (sans quoi un second
+# chargement écarterait les fichiers déjà en place, se prenant lui-même pour le cœur).
+SCENARIOS_DU_CODE = frozenset(SCENARIOS)
+
+_charge = _charger_dossier()
 
 # Un fichier ne peut pas prendre la place d'un scénario du cœur : sans cette garde, un
 # `.md` déposé avec la clé `lembuscade_du_pont` remplacerait silencieusement le pont.
-for _cle in sorted(set(_externes) & set(SCENARIOS)):
-    _externes.pop(_cle)
-    SCENARIOS_EXTERNES_EN.pop(_cle, None)
-    _anomalies.append(
+for _cle in sorted(set(_charge.scenarios) & SCENARIOS_DU_CODE):
+    _charge.retirer(_cle)
+    _charge.anomalies.append(
         f"scenarios/{_cle}.md : la clé « {_cle} » est déjà celle d'un scénario du code — "
         "fichier écarté (choisissez une autre clé)."
     )
 
-SCENARIOS_EXTERNES = set(_externes)
-SCENARIOS.update(_externes)
+SCENARIOS_EXTERNES = set(_charge.scenarios)
+SCENARIOS_EXTERNES_EN = _charge.scenarios_en
+SCENARIOS.update(_charge.scenarios)
 
-if _anomalies:
+# Les créatures qu'un fichier amène (§1.1ter, lot 3) rejoignent le bestiaire du jeu :
+# `make_enemy` et le combat les instancient par le même chemin que celles du code, qui
+# ignore leur origine. La garde des clés est en amont (`scenario_md.valider`) : une
+# fiche ne peut pas écraser une fiche de bestiaire.py.
+import bestiaire as _bestiaire  # noqa: E402
+
+BESTIAIRE_EXTERNE = set(_charge.bestiaire)
+BESTIAIRE_EXTERNE_EN = _charge.bestiaire_en
+_bestiaire.BESTIARY.update(_charge.bestiaire)
+
+if _charge.anomalies:
     import sys as _sys
 
-    print(f"\n[scenarios/] {len(_anomalies)} anomalie(s) — scénario(s) écarté(s) :",
+    print(f"\n[scenarios/] {len(_charge.anomalies)} anomalie(s) — scénario(s) écarté(s) :",
           file=_sys.stderr)
-    for _anomalie in _anomalies:
+    for _anomalie in _charge.anomalies:
         print(_anomalie, file=_sys.stderr)
     print("Contrôle complet : python3 scenario_md.py\n", file=_sys.stderr)

@@ -648,6 +648,13 @@ BESTIARY = {
 }
 
 
+# Les créatures écrites ICI, figées avant que les scénarios d'un fichier n'ajoutent les
+# leurs (scenario.py, §1.1ter). C'est la seule référence stable de ce qui vient du code :
+# `BESTIARY` s'enrichit au chargement, si bien qu'un second passage confondrait une fiche
+# déjà déposée avec une fiche du jeu et écarterait son propre fichier.
+BESTIAIRE_DU_CODE = frozenset(BESTIARY)
+
+
 def make_enemy(key: str) -> dict:
     """Instancie un ennemi de combat (stats pleines) à partir de sa fiche bestiaire."""
     template = BESTIARY[key]

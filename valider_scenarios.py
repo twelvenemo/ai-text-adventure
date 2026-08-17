@@ -46,7 +46,7 @@ import unicodedata
 from pathlib import Path
 
 import scenario
-from bestiaire import BESTIARY
+from bestiaire import BESTIAIRE_DU_CODE, BESTIARY
 
 # `translations` n'est PAS importé ici : ce module est appelé par `scenario_md.py`
 # pendant l'import de `scenario.py` (chargement des scénarios externes), et
@@ -95,8 +95,29 @@ ISSUES_OPTIONNELLES = {"narrative": {"defeat"}, "combat": {"defeat"}}
 
 CHAMPS_TRIGGER = {"id", "match", "requires_items", "gives_item", "outcome_hint", "missing_hint"}
 
+# Une fiche de bestiaire — celle de `bestiaire.py` comme celle qu'un fichier de
+# scénario amène (§1.1ter). Mêmes champs, mêmes contrôles : une créature contribuée
+# entre en combat par exactement le même chemin qu'une créature du code.
+CHAMPS_FICHE = {
+    "name", "intro", "personality", "max_hp", "max_stamina", "max_magic",
+    "attack", "weakness", "strength", "finisher",
+}
+CHAMPS_FICHE_REQUIS = CHAMPS_FICHE - {"finisher"}
+# `tell` / `tell_en` n'existent que dans une fiche de fichier : ce sont les mots qui
+# rendent la règle §1.7bis vérifiable sur une créature que le code ne connaît pas.
+CHAMPS_FINISHER = {"id", "description", "victory_hint", "tell", "tell_en"}
+CHAMPS_FINISHER_REQUIS = {"id", "description", "victory_hint"}
+
 RESOLUTIONS = {"chance", "jugement"}
 RESSOURCES = {"hp", "stamina", "magic"}
+# Les deux ressources de combat : une faiblesse et une force se choisissent là-dedans.
+RESSOURCES_COMBAT = {"ENDURANCE", "MAGIE"}
+
+# Repères d'équilibrage, mesurés sur le bestiaire existant (le joueur a 100 PV) :
+# du gobelin éclaireur (60 PV, 9-15) au gardien du pont (200 PV, 24-36). Hors de ces
+# bornes, ce n'est pas une erreur — c'est un avertissement, la simulation reste juge.
+PV_PLAUSIBLES = (50, 220)
+DEGATS_PLAUSIBLES = (5, 40)
 
 FINS = {scenario.END_VICTORY, scenario.END_DEFEAT, scenario.END_FLEE}
 
@@ -138,13 +159,21 @@ def _plie(texte: str) -> str:
     return "".join(c for c in decompose if unicodedata.category(c) != "Mn")
 
 
-def _mots_du_tell(enemy_key: str, lang: str) -> list:
+def mots_du_tell(enemy_key: str, lang: str, bestiaire: dict = None) -> list:
+    """Les mots qui doivent apparaître pour que le tell soit là. Une fiche venue d'un
+    fichier les porte elle-même (`finisher.tell` / `finisher.tell_en`) — elle ne peut
+    pas s'inscrire dans une table du code ; les créatures du code, elles, restent dans
+    TELLS."""
+    fiche = (bestiaire or BESTIARY).get(enemy_key) or {}
+    porte = (fiche.get("finisher") or {}).get("tell" if lang == "fr" else "tell_en")
+    if porte:
+        return list(porte)
     return TELLS.get(enemy_key, {}).get(lang, [])
 
 
-def _porte_un_tell(texte: str, enemy_key: str, lang: str) -> bool:
+def _porte_un_tell(texte: str, enemy_key: str, lang: str, bestiaire: dict = None) -> bool:
     plie = _plie(texte)
-    return any(_plie(mot) in plie for mot in _mots_du_tell(enemy_key, lang))
+    return any(_plie(mot) in plie for mot in mots_du_tell(enemy_key, lang, bestiaire))
 
 
 # ─── Rapport ──────────────────────────────────────────────────────────────────
@@ -172,39 +201,135 @@ def _situer(cle, sid):
 # ─── Contrôles ────────────────────────────────────────────────────────────────
 
 
+def valider_fiche(cle: str, enemy_key: str, fiche: dict, rapport: Rapport,
+                  fiche_en: dict = None, bestiaire: dict = None) -> None:
+    """Une fiche de créature : ses champs, ses stats, et surtout son TELL. C'est le
+    contrôle qui rend une contribution possible — un contributeur qui invente un
+    monstre ignore la règle §1.7bis (l'indice de la faille vit dans l'intro), et sans
+    elle sa mise à mort cachée devient du guess-the-verb.
+
+    `cle` situe le constat (le scénario qui amène la fiche, ou « bestiaire »), et
+    `bestiaire` porte les fiches quand elles ne sont pas encore chargées."""
+    inconnus = set(fiche) - CHAMPS_FICHE
+    if inconnus:
+        rapport.erreur(cle, enemy_key,
+                       f"champ(s) de créature inconnu(s) : {', '.join(sorted(inconnus))} — "
+                       "le moteur les ignore en silence.")
+    manquants = CHAMPS_FICHE_REQUIS - set(fiche)
+    if manquants:
+        rapport.erreur(cle, enemy_key,
+                       f"champ(s) obligatoire(s) manquant(s) : {', '.join(sorted(manquants))} — "
+                       "une fiche incomplète casse au premier combat.")
+
+    for champ in ("name", "intro", "personality"):
+        if champ in fiche and not str(fiche[champ]).strip():
+            rapport.erreur(cle, enemy_key, f"`{champ}` est vide.")
+
+    for champ, minimum in (("max_hp", 1), ("max_stamina", 0), ("max_magic", 0)):
+        valeur = fiche.get(champ)
+        if champ in fiche and (not isinstance(valeur, int) or isinstance(valeur, bool)
+                               or valeur < minimum):
+            rapport.erreur(cle, enemy_key,
+                           f"`{champ}` doit être un entier ≥ {minimum} (lu : {valeur!r}).")
+    if isinstance(fiche.get("max_hp"), int) and not PV_PLAUSIBLES[0] <= fiche["max_hp"] <= PV_PLAUSIBLES[1]:
+        rapport.avertissement(
+            cle, enemy_key,
+            f"`max_hp` = {fiche['max_hp']} hors des repères du jeu "
+            f"({PV_PLAUSIBLES[0]}–{PV_PLAUSIBLES[1]} : gobelin 60, gardien du pont 200) — "
+            "à vérifier par simulation avant de servir.")
+
+    attack = fiche.get("attack")
+    if "attack" in fiche:
+        valide = (isinstance(attack, (tuple, list)) and len(attack) == 2
+                  and all(isinstance(v, int) and not isinstance(v, bool) for v in attack))
+        if not valide:
+            rapport.erreur(cle, enemy_key,
+                           f"`attack` doit être une fourchette de deux entiers, ex. [14, 22] "
+                           f"(lu : {attack!r}).")
+        elif attack[0] > attack[1] or attack[0] < 0:
+            rapport.erreur(cle, enemy_key,
+                           f"`attack` : fourchette impossible {list(attack)} (minimum d'abord).")
+        elif not (DEGATS_PLAUSIBLES[0] <= attack[0] and attack[1] <= DEGATS_PLAUSIBLES[1]):
+            rapport.avertissement(
+                cle, enemy_key,
+                f"`attack` {list(attack)} hors des repères du jeu "
+                f"({DEGATS_PLAUSIBLES[0]}–{DEGATS_PLAUSIBLES[1]} par riposte, le joueur a 100 PV).")
+
+    for champ in ("weakness", "strength"):
+        if champ in fiche and fiche[champ] not in RESSOURCES_COMBAT:
+            rapport.erreur(cle, enemy_key,
+                           f"`{champ}` inconnue : {fiche[champ]!r} "
+                           f"(attendu : {', '.join(sorted(RESSOURCES_COMBAT))}).")
+    if fiche.get("weakness") and fiche.get("weakness") == fiche.get("strength"):
+        rapport.erreur(cle, enemy_key,
+                       "`weakness` et `strength` désignent la même ressource : la faiblesse "
+                       "l'emporte et la force ne sert jamais.")
+
+    valider_finisher(cle, enemy_key, fiche, rapport, fiche_en, bestiaire)
+
+
+def valider_finisher(cle, enemy_key, fiche, rapport, fiche_en=None, bestiaire=None) -> None:
+    finisher = fiche.get("finisher")
+    if not finisher:
+        return
+    if not isinstance(finisher, dict):
+        rapport.erreur(cle, enemy_key, f"`finisher` doit être une fiche de mise à mort (lu : {finisher!r}).")
+        return
+
+    inconnus = set(finisher) - CHAMPS_FINISHER
+    if inconnus:
+        rapport.erreur(cle, enemy_key, f"mise à mort : champ(s) inconnu(s) {', '.join(sorted(inconnus))}.")
+    for champ in sorted(CHAMPS_FINISHER_REQUIS - set(finisher)):
+        rapport.erreur(cle, enemy_key, f"mise à mort : `{champ}` manquant.")
+    for champ in CHAMPS_FINISHER_REQUIS & set(finisher):
+        if not str(finisher[champ]).strip():
+            rapport.erreur(cle, enemy_key, f"mise à mort : `{champ}` vide.")
+
+    # Sans mots de tell, la règle §1.7bis n'est plus vérifiable : ni ici, ni sur les
+    # `intro_override` des combats. Le code les met dans TELLS, un fichier dans sa fiche.
+    if not mots_du_tell(enemy_key, "fr", bestiaire) or not mots_du_tell(enemy_key, "en", bestiaire):
+        if cle == "bestiaire":
+            rapport.erreur(
+                cle, enemy_key,
+                "créature à mise à mort absente de la table TELLS de valider_scenarios.py : "
+                "inscrire les mots de son tell dans les deux langues, sans quoi la règle "
+                "§1.7bis n'est plus vérifiable sur ses intro_override.")
+        else:
+            rapport.erreur(
+                cle, enemy_key,
+                "mise à mort sans `tell` / `tell_en` : donnez les mots qui trahissent la "
+                "faille (ex. tell: [lentille, verre]). Ils doivent apparaître dans l'intro "
+                "de la créature, faute de quoi sa faille est indevinable (§1.7bis).")
+        return
+
+    fiches = {"fr": fiche, "en": fiche_en}
+    for lang in LANGUES:
+        traduite = fiches[lang]
+        if traduite is None:
+            continue  # miroir manquant : c'est le test de complétude de translations.py
+        mots = ", ".join(mots_du_tell(enemy_key, lang, bestiaire))
+        if not _porte_un_tell(traduite.get("intro", ""), enemy_key, lang, bestiaire):
+            rapport.erreur(
+                cle, f"{enemy_key} [{lang}]",
+                f"son `intro` ne porte pas son tell ({mots}) : "
+                "la faille devient du guess-the-verb (§1.7bis).")
+        if not _porte_un_tell(traduite.get("personality", ""), enemy_key, lang, bestiaire):
+            rapport.avertissement(
+                cle, f"{enemy_key} [{lang}]",
+                "sa `personality` ne reprend pas son tell : l'indice ne sera pas "
+                "rappelé en cours de combat (§1.7bis, l'intro reste la garantie).")
+
+
 def valider_bestiaire(rapport: Rapport) -> None:
     """Le bestiaire n'est pas un graphe, mais il porte la règle des tells : une
-    créature à finisher dont l'intro ne télégraphie rien rend la faille indevinable."""
+    créature à finisher dont l'intro ne télégraphie rien rend la faille indevinable.
+    Les fiches venues d'un fichier de scénario sont déjà chargées ici : elles passent
+    donc exactement le même contrôle que celles du code."""
     import translations
 
-    fiches = {"fr": BESTIARY, "en": translations.BESTIARY_EN}
     for enemy_key, fiche in BESTIARY.items():
-        if not fiche.get("finisher"):
-            continue
-        if enemy_key not in TELLS:
-            rapport.erreur(
-                "bestiaire", enemy_key,
-                "ennemi à finisher absent de la table TELLS de valider_scenarios.py : "
-                "inscrire les mots de son tell, sans quoi la règle §1.7bis n'est plus "
-                "vérifiable sur ses intro_override.",
-            )
-            continue
-        for lang in LANGUES:
-            traduite = fiches[lang].get(enemy_key)
-            if traduite is None:
-                continue  # miroir manquant : c'est le test de complétude de translations.py
-            if not _porte_un_tell(traduite.get("intro", ""), enemy_key, lang):
-                rapport.erreur(
-                    "bestiaire", f"{enemy_key} [{lang}]",
-                    f"son `intro` ne porte pas son tell ({', '.join(_mots_du_tell(enemy_key, lang))}) : "
-                    "la faille devient du guess-the-verb (§1.7bis).",
-                )
-            if not _porte_un_tell(traduite.get("personality", ""), enemy_key, lang):
-                rapport.avertissement(
-                    "bestiaire", f"{enemy_key} [{lang}]",
-                    "sa `personality` ne reprend pas son tell : l'indice ne sera pas "
-                    "rappelé en cours de combat (§1.7bis, l'intro reste la garantie).",
-                )
+        valider_fiche("bestiaire", enemy_key, fiche, rapport,
+                      translations.BESTIARY_EN.get(enemy_key))
 
     utilises = {
         sc.get("enemy_key")
@@ -217,7 +342,8 @@ def valider_bestiaire(rapport: Rapport) -> None:
             rapport.avertissement("bestiaire", enemy_key, "fiche jamais utilisée par un scénario.")
 
 
-def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport, scene_en: dict = None) -> None:
+def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport,
+                  scene_en: dict = None, bestiaire: dict = None) -> None:
     type_scene = sc.get("type")
     if type_scene not in CHAMPS_AUTORISES:
         rapport.erreur(cle, sid, f"type de scène inconnu : « {type_scene} ».")
@@ -241,7 +367,7 @@ def valider_scene(cle: str, sid: str, sc: dict, ids: set, rapport: Rapport, scen
     if type_scene == "narrative":
         valider_narrative(cle, sid, sc, rapport)
     elif type_scene == "combat":
-        valider_combat(cle, sid, sc, rapport, scene_en)
+        valider_combat(cle, sid, sc, rapport, scene_en, bestiaire)
     elif type_scene == "rest":
         fraction = sc.get("restore_fraction", 0.5)
         if not isinstance(fraction, (int, float)) or not 0 < fraction <= 1:
@@ -308,23 +434,29 @@ def valider_narrative(cle, sid, sc, rapport) -> None:
             rapport.avertissement(cle, sid, "`penalty.resource` est ignoré : une pénalité coûte toujours des PV.")
 
 
-def valider_combat(cle, sid, sc, rapport, scene_en=None) -> None:
+def valider_combat(cle, sid, sc, rapport, scene_en=None, bestiaire=None) -> None:
+    """`bestiaire` : les fiches connues de ce scénario — celles du jeu, plus celles
+    qu'un fichier amène et qui ne sont pas encore chargées (§1.1ter)."""
+    fiches = bestiaire or BESTIARY
     enemy_key = sc.get("enemy_key")
     if enemy_key is None:
         rapport.avertissement(cle, sid, "pas d'`enemy_key` : l'ennemi sera tiré au hasard dans le bestiaire.")
         return
-    if enemy_key not in BESTIARY:
-        rapport.erreur(cle, sid, f"`enemy_key` « {enemy_key} » absente du bestiaire.")
+    if enemy_key not in fiches:
+        rapport.erreur(cle, sid, f"`enemy_key` « {enemy_key} » absente du bestiaire "
+                                 "(ni dans bestiaire.py, ni déclarée par ce fichier).")
         return
-    if not BESTIARY[enemy_key].get("finisher"):
+    if not fiches[enemy_key].get("finisher"):
         return
 
     for lang, override in _overrides(sc, scene_en):
-        if not _porte_un_tell(override, enemy_key, lang):
+        if not mots_du_tell(enemy_key, lang, fiches):
+            continue  # tell inconnu : c'est la fiche qui est en faute, et elle le dit déjà
+        if not _porte_un_tell(override, enemy_key, lang, fiches):
             rapport.erreur(
                 cle, f"{sid} [{lang}]",
                 f"l'`intro_override` remplace l'intro de {enemy_key} sans reprendre son tell "
-                f"({', '.join(_mots_du_tell(enemy_key, lang))}) : la mise à mort cachée "
+                f"({', '.join(mots_du_tell(enemy_key, lang, fiches))}) : la mise à mort cachée "
                 "devient indevinable ici (§1.7bis).",
             )
 
@@ -485,11 +617,13 @@ def valider_fichiers(cle: str, scn: dict, rapport: Rapport) -> None:
 
 
 def valider_scenario(cle: str, scn: dict, rapport: Rapport, verbeux: bool = False,
-                     fichiers: bool = True, scenario_en: dict = None) -> None:
+                     fichiers: bool = True, scenario_en: dict = None,
+                     bestiaire: dict = None) -> None:
     """Valide un scénario — celui du code comme un candidat qui n'est pas encore
     chargé (`scenario_md.py` s'en sert sur un fichier en cours de lecture). `fichiers`
     couvre la vignette et la fiche de référence, hors sujet pour une contribution ;
-    `scenario_en` est le miroir anglais, passé plutôt qu'importé (voir l'en-tête)."""
+    `scenario_en` est le miroir anglais, passé plutôt qu'importé (voir l'en-tête) ;
+    `bestiaire` remplace les fiches du jeu par celles que ce scénario connaît."""
     inconnus = set(scn) - CHAMPS_SCENARIO
     if inconnus:
         rapport.erreur(cle, "", f"champ(s) de scénario inconnu(s) : {', '.join(sorted(inconnus))}.")
@@ -517,7 +651,7 @@ def valider_scenario(cle: str, scn: dict, rapport: Rapport, verbeux: bool = Fals
     for sid in sorted(scenes):
         if verbeux:
             print(f"    · {sid} ({scenes[sid].get('type')})")
-        valider_scene(cle, sid, scenes[sid], ids, rapport, scenes_en.get(sid))
+        valider_scene(cle, sid, scenes[sid], ids, rapport, scenes_en.get(sid), bestiaire)
 
     valider_atteignabilite(cle, scn, rapport)
     valider_objets(cle, scn, rapport)
