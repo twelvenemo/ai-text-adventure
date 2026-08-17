@@ -975,6 +975,10 @@ class OllamaProvider(OpenAIProvider):
     """Modèle local via Ollama. Utilise response_format=json_object au lieu du
     tool-calling force (peu fiable sur les petits modèles locaux)."""
 
+    # Paramètres hors norme OpenAI ajoutes au corps de la requête JSON-mode. Aucun chez
+    # Ollama ; ZaiProvider s'en sert pour couper le raisonnement.
+    json_mode_extra_body = None
+
     def __init__(self, model: str = None):
         from openai import OpenAI
 
@@ -984,10 +988,12 @@ class OllamaProvider(OpenAIProvider):
 
     def _call_json_mode(self, messages: list, system_prompt: str) -> dict:
         full_messages = [{"role": "system", "content": system_prompt}] + messages
+        extra = {"extra_body": self.json_mode_extra_body} if self.json_mode_extra_body else {}
         response = self.client.chat.completions.create(
             model=self.model,
             messages=full_messages,
             response_format={"type": "json_object"},
+            **extra,
         )
         content = response.choices[0].message.content
         if not content:
@@ -1033,6 +1039,64 @@ class OllamaProvider(OpenAIProvider):
     def get_puzzle_narrative(self, messages: list, tone_directive: str = "") -> dict:
         return self._call_json_mode(
             messages, _with_tone(PUZZLE_NARRATIVE_SYSTEM_PROMPT_JSON_MODE, tone_directive)
+        )
+
+
+class ZaiProvider(OllamaProvider):
+    """Z.ai (Zhipu AI) : les modèles `glm-*-flash` sont le **seul palier gratuit
+    permanent** relevé sur le marché chinois — sans carte bancaire, de l'ordre de
+    1 000 requêtes/jour (~500 tours de jeu) là où Gemini en offre 20. Voir
+    [docs/fournisseurs_llm.md](docs/fournisseurs_llm.md).
+
+    **Hérite d'`OllamaProvider`, pas d'`OpenAIProvider`, et ce n'est pas un détail** :
+    l'API Z.ai ne supporte que `tool_choice="auto"` (sa documentation est explicite :
+    « The default value is auto, and only auto is supported »), donc le chemin d'appel
+    d'outil forcé du §1.11 lui est inaccessible. Elle accepte en revanche
+    `response_format={"type": "json_object"}` — exactement le chemin déjà écrit pour les
+    modèles locaux, prompts `*_JSON_MODE` et dé-balisage markdown compris.
+
+    Conséquence à garder en tête : **aucun schéma contraint**, donc aucun enum forcé sur
+    `matched_trigger` / `matched_finisher`. Les rabattements sur AUCUN d'`OllamaProvider`
+    restent la seule protection, et ils transforment une hallucination d'id en **faux
+    négatif** — l'anomalie qui frustre le joueur. D'où l'audit obligatoire avant toute
+    mise en service :
+
+        python3 audit_matching.py --fournisseur zai --modele glm-4.7-flash
+
+    Les erreurs de quota n'ont demandé aucun traitement particulier : Z.ai renvoie
+    HTTP 429 sur toute sa famille de limites (1113 solde, 1302 débit, 1305 surcharge,
+    1308/1310 périodes), que `is_quota_error` détecte déjà."""
+
+    # Coupe le raisonnement. Ces modèles raisonnent par défaut, ce qui multiplie la
+    # latence — le premier risque de ce fournisseur — sans rien apporter à des contrats
+    # JSON de deux clés.
+    json_mode_extra_body = {"thinking": {"type": "disabled"}}
+
+    # Modèle par défaut : `glm-4.5-flash`, PAS le 4.7 malgré son numéro. Mesuré le
+    # 2026-08-17 sur une vraie narration d'énigme (4 appels chacun, raisonnement déjà
+    # coupé) : 4,8 s par appel et aucun échec pour le 4.5, contre 16,1 s et un 429
+    # « service surchargé » sur 4 pour le 4.7 — soit ~10 s par tour de jeu contre ~32 s.
+
+    def __init__(self, model: str = None):
+        from openai import OpenAI
+
+        api_key = os.getenv("ZAI_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "ZAI_API_KEY manquante dans .env. Crée une clé gratuite (sans carte) sur "
+                "https://z.ai/manage-apikey/apikey-list puis renseigne-la."
+            )
+        self.client = OpenAI(base_url="https://api.z.ai/api/paas/v4", api_key=api_key)
+        self.model = model or os.getenv("ZAI_MODEL", "glm-4.5-flash")
+
+    def ping(self) -> None:
+        # Le ping hérité, mais sans raisonnement : une sonde d'un seul token n'a pas à
+        # payer une chaîne de pensée en temps d'attente.
+        self.client.chat.completions.create(
+            model=self.model,
+            max_tokens=1,
+            messages=[{"role": "user", "content": "ping"}],
+            extra_body=self.json_mode_extra_body,
         )
 
 
@@ -1319,6 +1383,7 @@ _PROVIDER_CLASSES = {
     "gemini": GeminiProvider,
     "ollama": OllamaProvider,
     "groq": GroqProvider,
+    "zai": ZaiProvider,
 }
 
 

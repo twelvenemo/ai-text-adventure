@@ -143,6 +143,15 @@ Lecture de cette chaîne :
 
 Le compromis est explicite : on ne perd jamais la partie, on perd au pire le registre.
 
+> **Périmée depuis le 2026-08-17** : Groq a retiré toute la famille llama
+> (`llama-3.3-70b-versatile` répond `404 model_not_found`) et `zai:glm-4.5-flash` a pris
+> sa place. Chaîne courante :
+>
+> ```
+> LLM_PROVIDER=groq:openai/gpt-oss-120b
+> LLM_FALLBACK_PROVIDERS=zai:glm-4.5-flash,gemini
+> ```
+
 ## Changer de modèle : ce qu'il faut refaire
 
 Changer de modèle ne se limite pas à éditer `.env`. Le jeu demande **trois contrats**
@@ -201,14 +210,161 @@ Deux élargissements datent du 2026-08-02, et ils ne se valent pas :
   aucun repli ne se déclenche, l'erreur remonte au joueur. Un modèle qui échoue ici est
   éliminé d'office.
 
+## Les fournisseurs chinois à palier gratuit (étude 2026-08-17)
+
+> Ouverte à la demande de Cédric (« j'ai entendu parler d'une IA chinoise gratuite, est-ce
+> l'occasion de rendre le jeu complètement gratuit ? »). Prolonge l'étude Kimi du 31/07 :
+> Moonshot est déjà un fournisseur chinois, mais **payant**.
+
+**Rappel préalable : le jeu ne coûte déjà rien.** La chaîne en place (Groq × 2 + Gemini)
+tourne intégralement sur des paliers gratuits. La question n'est donc pas le prix, mais
+les **deux points faibles** de cette gratuité : des quotas étroits (8 000 tokens/minute
+sur le principal, 20 requêtes/jour sur le dernier recours) et un registre inégal.
+
+### Ce qui est réellement gratuit en août 2026
+
+| Fournisseur | Palier gratuit | Verdict |
+|---|---|---|
+| **GLM / Z.ai** (Zhipu) | `glm-4.7-flash`, `glm-4.5-flash` **gratuits, sans expiration, sans carte** | **seul palier permanent** |
+| DeepSeek | 5 M tokens offerts à l'inscription, puis payant (~0,14 $/M en entrée) | crédit d'essai |
+| Qwen (Alibaba) | palier gratuit **fermé le 2026-04-15** ; ~1 M tokens/modèle, 90 jours, endpoint Singapour | crédit d'essai |
+| Kimi (Moonshot) | aucun — 1 $ minimum (voir plus haut) | payant |
+| MiniMax | aucun palier gratuit standard | payant |
+
+Doubao (ByteDance), ERNIE (Baidu), Hunyuan (Tencent) annoncent des paliers gratuits, mais
+conditionnés à une candidature ou à une campagne promotionnelle — pas exploitables ici.
+
+**Seul GLM mérite donc l'étude.** Ordres de grandeur du palier gratuit : ~1 requête par
+seconde, ~1 000 requêtes par jour. À comparer aux quotas actuels : un tour de jeu coûte
+deux appels, soit **~500 tours par jour** contre les 10 tours que permet Gemini.
+
+### Le point bloquant : `tool_choice` ne peut pas être forcé
+
+L'API Z.ai est compatible OpenAI (`base_url = https://api.z.ai/api/paas/v4`), mais sa
+documentation est explicite : *« The default value is auto, and **only auto is
+supported** »*. Or tout le chemin `OpenAIProvider._call_tool()` (§1.11) repose sur
+`tool_choice={"type": "function", "function": {"name": ...}}`.
+
+**Un `ZaiProvider(OpenAIProvider)` — le calque de `GroqProvider` — ne marcherait donc
+pas.** En revanche `response_format={"type": "json_object"}` est supporté, c'est-à-dire
+**exactement le chemin déjà écrit pour Ollama** : `OllamaProvider._call_json_mode()`, avec
+ses prompts `*_SYSTEM_PROMPT_JSON_MODE` et son dé-balisage markdown. L'intégration reste
+donc d'une quinzaine de lignes, mais en héritant d'`OllamaProvider`, pas d'`OpenAIProvider`.
+
+Conséquence à ne pas perdre de vue : **plus de schéma contraint**, donc plus d'enum forcé
+sur `matched_trigger` / `matched_finisher`. Les garde-fous existent déjà (rabattement sur
+`AUCUN` quand l'id est inconnu, lignes 1004 et 1029 de `llm_providers.py`), mais ils
+transforment une hallucination d'id en **faux négatif** — c'est-à-dire précisément
+l'anomalie qui frustre le joueur. D'où l'audit obligatoire ci-dessous.
+
+### Le second risque : la latence — mesuré, et il départage les deux modèles
+
+L'article qui donnait 26 s pour 200 tokens n'avait pas tort, **mais il parlait du 4.7**.
+Mesure directe du 2026-08-17, sur une vraie narration d'énigme, raisonnement déjà coupé,
+4 appels par modèle :
+
+| Modèle | Moyenne par appel | Par tour de jeu | Échecs |
+|---|---|---|---|
+| **`glm-4.5-flash`** | **4,8 s** | ~10 s | **0 / 4** |
+| `glm-4.7-flash` | 16,1 s | ~32 s | 1 / 4 (429 « surchargé ») |
+
+**C'est `glm-4.5-flash` qu'il faut prendre, malgré son numéro inférieur** — d'où le
+défaut retenu dans `ZaiProvider` et l'avertissement dans `.env.example` : « ne pas mettre
+à jour vers le 4.7 ».
+
+Deux remarques de terrain :
+
+- `GET /models` **ne liste aucun modèle Flash** (il ne renvoie que les payants, de
+  `glm-4.5` à `glm-5.3`) — pourtant les deux Flash répondent. Contrairement à Groq, la
+  liste des modèles n'est donc pas une source fiable ici.
+- Le code d'erreur **1305** (« service may be temporarily overloaded ») apparaît par
+  intermittence sur le palier gratuit. Il remonte en HTTP 429, donc `is_quota_error` le
+  traite comme un quota et bascule sur le repli suivant : le joueur ne voit rien.
+
+### Résultats du test réel (2026-08-17)
+
+Clé gratuite créée sans carte, `ZAI_API_KEY` dans `.env`, puis les trois contrats du
+projet joués pour de vrai sur **`glm-4.5-flash`** :
+
+| Contrat | Résultat |
+|---|---|
+| **Latence** | **4,8 s / appel**, ~10 s par tour, 0 échec sur 4 — acceptable (voir le tableau ci-dessus) |
+| **Matching** (`audit_matching.py --fournisseur zai --modele glm-4.5-flash --pause 3`) | **48/48**, aucune anomalie — ni faux négatif, ni faux positif, **les 8 pièges de tournure refusés**, l'anglais compris |
+| **Registre** | solennel, comique et clinique **nettement distincts** ; le **macabre reste plat**, indistinct du neutre |
+| **Français** | 1 dérapage sur 16 narrations : un « now » anglais et un accord fautif dans la même phrase comique. Contre-mesure sur 12 tirages : **0 anglicisme** |
+| **Fumée web** | partie réelle jouée de bout en bout sur GLM **seul, repli désactivé** — aucune erreur |
+
+Le matching à 48/48 est le résultat marquant : c'est **mieux que `gpt-oss-120b`**, qui
+avait laissé passer deux faux négatifs avant les correctifs du 2026-08-02. La crainte
+attachée au mode JSON (pas d'enum contraint, donc une hallucination d'id se lit comme un
+faux négatif) ne s'est pas matérialisée une seule fois.
+
+**Réserve honnête sur le français** : la détection d'anglicismes est automatique, mais les
+**fautes d'accord** ne le sont pas — « la concentration absolu » est passée sous le radar
+et n'a été vue qu'à la relecture. La fréquence réelle des fautes de grammaire n'est donc
+pas mesurée, seulement celle des mots anglais.
+
+**Pause d'audit** : `--pause 3` suffit ici (Z.ai est limité à ~1 requête/seconde), contre
+les 13 s par défaut calibrées sur les 8 000 tokens/minute de `gpt-oss-120b`.
+
+À noter, sans enjeu réel pour un projet personnel mais autant l'écrire : les actions de
+jeu partent sur des serveurs opérés en Chine.
+
+### Où il est placé dans la chaîne
+
+**En repli, devant `gemini`**, pas en principal : `gpt-oss-120b` reste plus rapide (~1 s)
+et son registre est acquis. GLM prend le relais quand le quota par minute du principal
+sature — 10 s par tour, mais la partie continue et le registre tient.
+
+### Effet de bord découvert : `llama-3.3-70b-versatile` n'existe plus
+
+La sonde `probe()` de la chaîne complète a révélé que **Groq a retiré toute la famille
+llama** : `llama-3.3-70b-versatile` répond `404 model_not_found`. Le premier repli de la
+chaîne était donc **mort**, et un 404 n'étant **pas** une erreur de quota, il serait
+remonté au joueur au lieu de déclencher un repli.
+
+Modèles réellement offerts par la clé Groq au 2026-08-17 : `openai/gpt-oss-120b`,
+`openai/gpt-oss-20b`, `openai/gpt-oss-safeguard-20b`, `qwen/qwen3.6-27b`,
+`groq/compound{,-mini}`, plus les modèles audio et les garde-fous de prompt.
+
+L'entrée morte a été retirée. `openai/gpt-oss-20b`, remplaçant naturel *a priori* (même
+famille, quota distinct, contrat d'outil forcé tenu en 0,8 s), a été **audité puis
+écarté** : **46/48**, deux faux négatifs.
+
+| Cas refusé | Attendu | Ce que dit le `match` |
+|---|---|---|
+| « ils sont morts d'**effroi** » (Veilleuse) | `bonne_reponse` | « la peur, la terreur, **l'effroi**, l'épouvante… » + clause sur la tournure |
+| « je regarde dans sa **besace** » (cadavre du gobelin) | `fouiller` | « fouiller le cadavre, **la besace** ou les affaires du gobelin » |
+
+**Le mot exact du joueur figure déjà dans le `match` dans les deux cas.** Ce ne sont donc
+pas des `match` mal écrits — contrairement aux faux négatifs du 2026-08-02, il n'y a rien
+à corriger dans `scenario.py`, et les élargir davantage n'exposerait qu'à des faux
+positifs. C'est une faiblesse du modèle, et aucun faux positif ne vient la compenser :
+`gpt-oss-20b` rejoint `qwen/qwen3.6-27b` et `llama-3.1-8b-instant` sur la liste des
+écartés.
+
+**Conséquence à retenir : le cumul de quotas Groq n'est plus exploitable.** Il ne reste
+qu'un seul modèle Groq utilisable par ce projet (`gpt-oss-120b`) ; la chaîne à trois
+maillons repose désormais sur trois fournisseurs distincts, ce qui est d'ailleurs plus
+robuste qu'une double entrée chez le même.
+
 ## Recommandation
 
 1. **Fait, sans rien dépenser** : la chaîne ci-dessus. On récupère le registre *et* un
    quota utilisable, au prix d'une vigilance sur les faux négatifs de matching.
-2. **Si le confort prime et qu'un budget est acceptable** : Kimi Tier 1 (10 $) est le
+2. **Fait le 2026-08-17, sans rien dépenser non plus** : `zai:glm-4.5-flash` en repli
+   devant `gemini`. Validé en réel sur les trois contrats — **48/48 au matching**, 4,8 s
+   par appel, registre distinct — et il apporte ~1 000 requêtes/jour là où Gemini en
+   donne 20. **Prendre le 4.5, pas le 4.7** (trois fois plus lent malgré son numéro).
+   La chaîne est désormais `groq:openai/gpt-oss-120b` → `zai:glm-4.5-flash` → `gemini`,
+   le repli `groq:llama-3.3-70b-versatile` ayant disparu de chez Groq.
+3. **Refermé le 2026-08-17** : `groq:openai/gpt-oss-20b` audité et **écarté** (46/48,
+   deux faux négatifs sur des mots pourtant cités dans le `match`). La chaîne reste à
+   trois maillons chez trois fournisseurs distincts.
+4. **Si le confort prime et qu'un budget est acceptable** : Kimi Tier 1 (10 $) est le
    meilleur candidat de l'étude — API compatible, intégration de quinze lignes, et un
    modèle réputé précisément sur les deux qualités qui manquent ici. À valider par un
    test réel avant de trancher. L'ajouter ne demanderait qu'une classe
    `KimiProvider(OpenAIProvider)` et une entrée `kimi:kimi-k3` dans la chaîne.
-3. **À conserver dans tous les cas** : la chaîne de replis (§1.12) rend ces choix peu
+5. **À conserver dans tous les cas** : la chaîne de replis (§1.12) rend ces choix peu
    risqués — un fournisseur épuisé bascule sur le suivant sans casser la partie.
