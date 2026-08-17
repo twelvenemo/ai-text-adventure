@@ -478,7 +478,11 @@ BESTIARY_EN = {
     },
     "bandit_des_trois_chemins": {
         "name": "Bandit of the Three Roads",
-        "intro": "A bandit springs from behind a rock, short blade in hand and a mean smile on his face.",
+        "intro": (
+            "A bandit springs from behind a rock, short blade in hand and a mean smile "
+            "on his face. He plants himself across the way with his back to the drop, "
+            "never once glancing at the edge that opens a step behind his heels."
+        ),
         "personality": (
             "arrogant and calculating — taunts out loud, sizes up his opponent with "
             "a mean smile; turns pleading or menacing as it suits him, will gladly "
@@ -513,7 +517,8 @@ BESTIARY_EN = {
             "of drift, treating anything that moves as an anomaly to correct; "
             "movements precise and cold, without haste or anger, until its chassis "
             "is seriously damaged — then its gestures turn erratic, like code "
-            "looping on itself"
+            "looping on itself; the energy core on its back races with every "
+            "malfunction, and the drone pivots to keep it out of reach"
         ),
         "finisher": {
             "description": (

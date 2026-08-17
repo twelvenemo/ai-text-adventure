@@ -410,7 +410,11 @@ BESTIARY = {
     },
     "bandit_des_trois_chemins": {
         "name": "Bandit des trois chemins",
-        "intro": "Un bandit surgit de derrière un rocher, lame courte au poing et sourire mauvais.",
+        "intro": (
+            "Un bandit surgit de derrière un rocher, lame courte au poing et sourire "
+            "mauvais. Il se plante en travers du passage, le dos au vide, sans un regard "
+            "pour le bord qui s'ouvre à un pas derrière ses talons."
+        ),
         "personality": (
             "arrogant et calculateur — provoque verbalement, jauge son adversaire avec un "
             "sourire mauvais ; adopte un ton suppliant ou menaçant selon la situation, "
@@ -455,7 +459,9 @@ BESTIARY = {
             "par des siècles de dérive, traitant tout ce qui bouge comme une anomalie "
             "à corriger ; gestes précis et froids, sans hâte ni colère, jusqu'à ce que "
             "son châssis soit sérieusement endommagé — alors ses mouvements se font "
-            "erratiques, comme un code qui boucle sur lui-même"
+            "erratiques, comme un code qui boucle sur lui-même ; le noyau énergétique "
+            "de son dos s'emballe à chaque avarie, et le drone pivote pour le tenir "
+            "hors de portée"
         ),
         "max_hp": 115,
         "max_stamina": 65,

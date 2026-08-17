@@ -12,6 +12,12 @@ transitions, objets et embranchements.
 > recevoir sa **traduction anglaise** dans `translations.py` — `python3 translations.py`
 > passe au rouge sinon (REGLES_JEU.md §1.14bis). Ces fiches, elles, restent en français.
 >
+> **Depuis le contrôle d'intégrité (2026-08-17)** : `python3 valider_scenarios.py` vérifie
+> le **graphe** (cibles de transition, scènes atteignables, issues obligatoires par type,
+> déclencheurs et essais limités, objets réellement obtenables, tells de finisher dans les
+> deux langues, vignette et fiche présentes). À jouer après toute retouche de scénario,
+> avant `python3 translations.py` : il attrape en une seconde ce qui casserait en partie.
+>
 > **Depuis les tons fixes (2026-07-31)** : chaque scénario déclare un `"tone"`
 > (REGLES_JEU.md §1.14ter) — `scenario.py` refuse de se charger si le ton est manquant
 > ou inconnu. Le ton doit tenir **dans les textes eux-mêmes** (scènes, `intro_override`,
