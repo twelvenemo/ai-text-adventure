@@ -5,3 +5,4 @@ venv/
 .venv/
 .claude/
 images_sources/
+.pytest_cache/

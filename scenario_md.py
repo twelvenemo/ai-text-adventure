@@ -748,7 +748,16 @@ def _situer(lecture, fichier, ou, message) -> Anomalie:
 
 def analyser_fichier(chemin: Path) -> Lecture:
     """La `Lecture` d'un fichier du disque, validation comprise."""
-    fichier = str(chemin.relative_to(RACINE)) if chemin.is_absolute() else str(chemin)
+    # Nom court pour les messages. Un fichier hors du dépôt (dossier temporaire d'un
+    # éditeur, chemin donné à la main) n'est pas relatif à la racine : on garde alors
+    # son seul nom plutôt que d'échouer — le nom du fichier suffit à situer la faute.
+    if chemin.is_absolute():
+        try:
+            fichier = str(chemin.relative_to(RACINE))
+        except ValueError:
+            fichier = chemin.name
+    else:
+        fichier = str(chemin)
     try:
         texte = chemin.read_text(encoding="utf-8")
     except OSError as exc:

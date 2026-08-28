@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      # Aucun de ces contrôles n'appelle un fournisseur LLM : le seul qui en dépende
+      # (audit_matching.py) se rejoue à la main avant un changement de modèle.
+      - name: Tests
+        run: pytest
+
+      - name: Intégrité du graphe des scénarios
+        run: python3 valider_scenarios.py --strict
+
+      - name: Complétude des traductions anglaises
+        run: python3 translations.py
+
+      - name: Aller-retour du format de contribution
+        run: python3 scenario_md.py --test
